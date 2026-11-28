@@ -82,3 +82,9 @@ This package is covered by:
 The test suite covers escrow funding, accrual, shortening/refunds, forfeit,
 multi-day elapsed-time calculation, duplicate schedules via sender nonce, and
 permit-based creation.
+
+A legacy stream permit carries one Ed25519 signature. Native account enrollment
+closes this authorization path for the signer; strict account policy version 2
+closes it for every signer. A hybrid account can approve the escrow on the
+token contract and submit `create_stream` as its own transaction. Existing
+streams settle under their original rules.

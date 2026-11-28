@@ -38,3 +38,10 @@ authorization nullifier for later `reschedule` and `cancel` calls.
 
 - Sender identity can stay unlinkable, but target calls and public side effects
   are still visible on-chain.
+
+The shipped shielded contracts use Groth16 on BN254. Native account policy
+version 2 disables both registered-key and raw-key Groth16 verification.
+These contracts require a network with the original verifier enabled.
+Choosing the strict profile for a new chain excludes shielded custody.
+Any transition involving funded pools needs a withdrawal or asset migration
+while their existing proof system is still trusted.
