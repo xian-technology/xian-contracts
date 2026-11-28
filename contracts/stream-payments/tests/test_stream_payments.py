@@ -241,7 +241,7 @@ class TestStreamPayments(unittest.TestCase):
             "forfeited",
         )
 
-    def test_create_stream_from_permit_supports_relayer(self):
+    def relay_stream_permit(self):
         begins = ts(2026, 1, 1, 0, 0, 0)
         closes = ts(2026, 1, 1, 0, 0, 10)
         self.token.approve(
@@ -256,7 +256,7 @@ class TestStreamPayments(unittest.TestCase):
         )
         signature = self.alice_account.sign_message(permit_message)
 
-        stream_id = self.streams.create_stream_from_permit(
+        return self.streams.create_stream_from_permit(
             sender=self.alice,
             token_contract="con_token",
             receiver=self.bob,
@@ -272,6 +272,16 @@ class TestStreamPayments(unittest.TestCase):
             },
         )
 
+    def test_strict_accounts_cannot_create_a_stream_with_a_legacy_permit(self):
+        self.client.raw_driver.set("_accounts.policy", {"version": 2, "transition_chi": 100})
+        self.client.raw_driver.commit()
+        with self.assertRaises(AssertionError):
+            self.relay_stream_permit()
+        self.assertEqual(self.token.balance_of(address="con_stream_payments"), 0)
+        self.assertEqual(self.token.balance_of(address=self.alice), 500000)
+
+    def test_create_stream_from_permit_supports_relayer(self):
+        stream_id = self.relay_stream_permit()
         self.assertEqual(
             self.streams.stream_info(stream_id=stream_id)["sender"],
             self.alice,
