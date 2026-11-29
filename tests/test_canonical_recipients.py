@@ -10,22 +10,16 @@ ROOT = (
     Path(os.environ.get("XIAN_RECIPIENT_SOURCE_ROOT", Path(__file__).resolve().parents[1]))
     / "contracts"
 )
-TOKEN_CASES = [
-    ("reflection-token/src/con_reflection_token.py", None),
-    ("shielded-note-token/src/con_shielded_note_token.py", "mint_public"),
-]
 BAD_RECIPIENT = "aB" * 32
 
 
-@pytest.fixture(params=TOKEN_CASES)
-def token(request):
-    source, mint_method = request.param
+@pytest.fixture
+def token():
     client = ContractingClient()
     client.flush()
-    client.submit((ROOT / source).read_text(), name="con_token")
+    source = ROOT / "reflection-token/src/con_reflection_token.py"
+    client.submit(source.read_text(), name="con_token")
     proxy = client.get_contract_proxy("con_token")
-    if mint_method:
-        getattr(proxy, mint_method)(amount=1000, to="sys", signer="sys")
     yield proxy
     client.flush()
 
@@ -50,21 +44,6 @@ def test_delegated_transfer_preserves_approval_on_bad_recipient(token):
 def test_transfer_keeps_canonical_keys_and_contract_names_usable(token, recipient):
     token.transfer(amount=10, to=recipient, signer="sys")
     assert token.balance_of(address=recipient) == 10
-
-
-def test_public_mint_rejects_noncanonical_recipient_without_creating_supply():
-    client = ContractingClient()
-    client.flush()
-    try:
-        source = ROOT / "shielded-note-token/src/con_shielded_note_token.py"
-        client.submit(source.read_text(), name="con_token")
-        shielded = client.get_contract_proxy("con_token")
-        with pytest.raises(AssertionError, match="canonical lowercase"):
-            shielded.mint_public(amount=10, to=BAD_RECIPIENT, signer="sys")
-        assert shielded.get_supply_state()["total_supply"] == 0
-        assert shielded.balance_of(address=BAD_RECIPIENT) == 0
-    finally:
-        client.flush()
 
 
 @pytest.fixture

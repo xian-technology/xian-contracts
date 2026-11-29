@@ -34,7 +34,6 @@ flowchart LR
 uv sync --group dev
 uv run python scripts/validate_contracts.py
 uv run pytest
-uv run pytest -m slow
 ```
 
 The package validator compiles the authored sources for `xian_vm_v2` and validates their artifacts. Package tests execute that profile with the native VM.
@@ -42,8 +41,6 @@ The staking and nameservice tests also load the canonical successor checkpoint
 service from the sibling `xian-configs` checkout and explicitly exercise its
 reserved node keeper. Their bundles declare that platform dependency.
 
-The default `pytest` path excludes the slow proof-generation tests. Run
-`pytest -m slow` explicitly for the heavy shielded-note proving flows.
 The repository's `conftest.py` directs default contract clients to disposable
 test storage before collection; tests do not use the host node's state directory.
 
@@ -71,15 +68,12 @@ test storage before collection; tests do not use the host node's state directory
 | `contracts/xsc001`                   | curated      | Token interface checker contract                                                                     |
 | `contracts/profile-registry`         | candidate    | Social profile and channel registry scaffold with username resolution                                |
 | `contracts/scheduled-actions`        | candidate    | Allowlisted delayed-call scheduler with cancellation and execution controls                          |
-| `contracts/shielded-dex-adapter`     | candidate    | Capability-style adapter that lets shielded commands spend a proof-bound public budget through the DEX |
-| `contracts/shielded-scheduler-adapter` | candidate  | Proof-bound adapter that lets shielded commands drive scheduled-actions without a caller address |
 | `contracts/stream-payments`          | candidate    | Standalone escrowed token-stream contract with upfront funding, claims, shortening, forfeit, and permit relays |
-| `contracts/shielded-note-token`      | candidate    | Root / nullifier / note-based shielded token with registry-backed zk verification ids                |
 | `contracts/xsc005`                   | candidate    | XSC-0005 NFT standard checker and reference collection (the NFT product surface lives in `xian-nft`) |
 | `contracts/reflection-token`         | candidate    | Reflection token designed to integrate with the Xian DEX                                             |
+| `contracts/native-shielded-pool` | experimental | Local MatRiCT+ private payments with native XIAN escrow |
 | `contracts/lottery`                  | experimental | Creator-funded lottery with two-party commit and reveal                                              |
 | `contracts/lottery-entropy`          | experimental | Shared two-party entropy commitments and draw verification                                          |
-| `contracts/shielded-commands`        | experimental | Proof-backed shielded command pool for anonymous relayed contract execution                          |
 | `contracts/turn-based-games`         | experimental | Generic match registry for turn-based games with off-chain move / state refs                         |
 | `contracts/weighted-lottery`         | experimental | Ticket-weighted lottery example with configurable token pricing                                      |
 
@@ -98,7 +92,6 @@ test storage before collection; tests do not use the host node's state directory
 uv sync --group dev
 uv run python scripts/validate_contracts.py
 uv run pytest
-uv run pytest -m slow
 ```
 
 If you change a contract's runtime expectations or add a package, update
@@ -133,4 +126,4 @@ belong in `xian-dex`; only DEX-adjacent standalone adapters belong here.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — major components and dependency direction
 - [docs/BACKLOG.md](docs/BACKLOG.md) — open work and follow-ups
 - [docs/MANIFESTS.md](docs/MANIFESTS.md) — package manifest standard for hub imports
-- [docs/SHIELDED_STACK.md](docs/SHIELDED_STACK.md) — shielded-asset stack and adapter model
+- [docs/SHIELDED_STACK.md](docs/SHIELDED_STACK.md) — native pool and historical replay

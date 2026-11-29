@@ -1,0 +1,20 @@
+{
+  "schema": "xian.contract_bundle.v1",
+  "schema_version": 1,
+  "name": "native-shielded-pool",
+  "display_name": "Native Shielded Pool",
+  "version": "0.1.0",
+  "description": "Experimental local MatRiCT+ note ledger for native XIAN.",
+  "source": {
+    "repo": "https://github.com/xian-technology/xian-contracts"
+  },
+  "contracts": [
+    {
+      "name": "con_native_shielded_pool",
+      "role": "pool",
+      "path": "src/con_native_shielded_pool.py",
+      "sha256": "9731cda3542e972915e1ec90e67b64d0397471e5c2d24d8e94d5216c475b98ea",
+      "deploy_order": 10
+    }
+  ]
+}

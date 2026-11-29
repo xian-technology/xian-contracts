@@ -1,47 +1,5 @@
-# Shielded Stack
+# Private native XIAN
 
-The shielded stack in Xian is split into three layers on purpose.
+The experimental pool accepts native XIAN deposits, private payments and public withdrawals on an explicitly configured local network. Its package describes the public ledger and payment semantics. [Native shielded pool](../contracts/native-shielded-pool/README.md)
 
-## Layers
-
-- `shielded-note-token`: the private value pool. It owns roots, nullifiers,
-  note commitments, and note-style deposit / transfer / withdraw proofs.
-- `shielded-commands`: the anonymous execution coordinator. It verifies
-  command proofs, binds them to a relayer / target / payload tuple, and now
-  exposes a proof-bound public spend budget for allowlisted adapters.
-- Adapter packages: concrete `interact(payload)` targets that turn shielded
-  commands into app-specific flows, such as `shielded-dex-adapter` and
-  `shielded-scheduler-adapter`.
-
-## Why Split It
-
-- The value pool and the execution layer have different threat models.
-- Most apps need a small adapter, not a bespoke private pool.
-- The split keeps target contracts simple: they only need a fixed
-  `interact(payload)` entrypoint.
-
-## Execution Model
-
-1. A wallet creates shielded notes inside the relevant pool.
-2. A command proof spends hidden inputs, emits hidden change outputs, and
-   optionally authorizes a public spend amount.
-3. `shielded-commands` verifies the proof and calls an allowlisted adapter.
-4. The adapter consumes the active public spend budget, if any, and performs
-   the app action.
-
-Some adapters add their own proof-bound authorization on top of the command
-proof. For example, `shielded-scheduler-adapter` stores a public owner
-commitment when scheduling and requires a separate owner proof plus one-time
-authorization nullifier for later `reschedule` and `cancel` calls.
-
-## Current Limit
-
-- Sender identity can stay unlinkable, but target calls and public side effects
-  are still visible on-chain.
-
-The shipped shielded contracts use Groth16 on BN254. Native account policy
-version 2 disables both registered-key and raw-key Groth16 verification.
-These contracts require a network with the original verifier enabled.
-Choosing the strict profile for a new chain excludes shielded custody.
-Any transition involving funded pools needs a withdrawal or asset migration
-while their existing proof system is still trusted.
+Historical Groth16/BN254 note tokens, shielded commands and DEX and scheduler adapters belong to their original networks. Replay those networks using the corresponding immutable software and configuration. Historical pool assets have no automatic claim against the new escrow. [Archived source and fixtures](https://github.com/xian-technology/xian-contracts/tree/86ce50c2449e88d7bd3d0e8538433e9fa324b913/contracts)
