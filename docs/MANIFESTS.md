@@ -44,7 +44,7 @@ contracts/<package-name>/
 Required package fields:
 
 - `schema`: always `xian.contract_bundle.v1`
-- `schema_version`: always `1`
+- `schema_version`: the JSON integer `1`
 - `name`: package folder slug
 - `display_name`: reader-facing package name
 - `version`: package release version
@@ -58,7 +58,7 @@ Required contract fields:
 - `role`: stable semantic role inside the package, such as `registry`,
   `token`, `checker`, or `adapter`
 - `path`: package-relative source path under `src/`
-- `sha256`: SHA-256 of the UTF-8 source file contents
+- `sha256`: SHA-256 of the UTF-8 source file bytes, including line endings
 - `deploy_order`: deterministic ordering for multi-contract packages
 
 Optional contract fields supported by hub importers include `default_chi`,

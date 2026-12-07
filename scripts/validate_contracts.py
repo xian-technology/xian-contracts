@@ -25,15 +25,19 @@ def iter_packages():
             yield path
 
 
-def validate_layout(package: Path) -> None:
-    for name in ("README.md", "contract-bundle.json", "src", "tests"):
-        path = package / name
-        if not path.exists():
-            fail(f"{package.relative_to(ROOT)} is missing {name}")
+def validate_layout(package: Path) -> list[Path]:
+    label = package.relative_to(ROOT)
+    for name in ("README.md", "contract-bundle.json"):
+        if not (package / name).is_file():
+            fail(f"{label}/{name} must be a file")
+    for name in ("src", "tests"):
+        if not (package / name).is_dir():
+            fail(f"{label}/{name}/ must be a directory")
 
-    contract_files = sorted((package / "src").glob("con_*.py"))
+    contract_files = sorted(path for path in (package / "src").glob("con_*.py") if path.is_file())
     if not contract_files:
-        fail(f"{package.relative_to(ROOT)} has no contract files under src/")
+        fail(f"{label} has no contract files under src/")
+    return contract_files
 
 
 def validate_manifest(package: Path, contract_files: list[Path]) -> None:
@@ -47,7 +51,8 @@ def validate_manifest(package: Path, contract_files: list[Path]) -> None:
         fail(f"{manifest_path.relative_to(ROOT)} must contain a JSON object")
     if payload.get("schema") != MANIFEST_SCHEMA:
         fail(f"{manifest_path.relative_to(ROOT)} must use schema {MANIFEST_SCHEMA!r}")
-    if payload.get("schema_version") != MANIFEST_SCHEMA_VERSION:
+    schema_version = payload.get("schema_version")
+    if type(schema_version) is not int or schema_version != MANIFEST_SCHEMA_VERSION:
         fail(f"{manifest_path.relative_to(ROOT)} must use schema_version {MANIFEST_SCHEMA_VERSION}")
     if payload.get("name") != package.name:
         fail(f"{manifest_path.relative_to(ROOT)} name must match package folder {package.name!r}")
@@ -106,9 +111,7 @@ def validate_manifest(package: Path, contract_files: list[Path]) -> None:
         expected_hash = contract.get("sha256")
         if not isinstance(expected_hash, str) or len(expected_hash) != 64:
             fail(f"{field_prefix}.sha256 must be a 64-character SHA-256 hex digest")
-        actual_hash = hashlib.sha256(
-            resolved_source_path.read_text(encoding="utf-8").encode("utf-8")
-        ).hexdigest()
+        actual_hash = hashlib.sha256(resolved_source_path.read_bytes()).hexdigest()
         if actual_hash != expected_hash.lower():
             fail(
                 f"{field_prefix}.sha256 mismatch for {source_path_value}: "
@@ -132,7 +135,7 @@ def validate_manifest(package: Path, contract_files: list[Path]) -> None:
 
 
 def validate_contract_source(path: Path) -> None:
-    code = path.read_text()
+    code = path.read_text(encoding="utf-8")
     errors = lint_code_inline(code, mode=XIAN_VM_V2_MODE)
     if errors:
         print(f"{path.relative_to(ROOT)}")
@@ -159,8 +162,7 @@ def main() -> None:
     checked = 0
     manifests = 0
     for package in iter_packages():
-        validate_layout(package)
-        contract_files = sorted((package / "src").glob("con_*.py"))
+        contract_files = validate_layout(package)
         validate_manifest(package, contract_files)
         manifests += 1
         for path in contract_files:
@@ -169,7 +171,7 @@ def main() -> None:
 
     print(
         f"Validated {checked} contract source files and {manifests} manifests "
-        f"across {len(list(iter_packages()))} packages."
+        f"across {manifests} packages."
     )
 
 
