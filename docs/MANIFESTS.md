@@ -55,7 +55,7 @@ Required package fields:
 Required contract fields:
 
 - `name`: deployed Xian contract name, always starting with `con_`
-- `role`: stable semantic role inside the package, such as `registry`,
+- `role`: unique semantic role inside the package, such as `registry`,
   `token`, `checker`, or `adapter`
 - `path`: package-relative source path under `src/`
 - `sha256`: SHA-256 of the UTF-8 source file bytes, including line endings

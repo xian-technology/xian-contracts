@@ -85,6 +85,7 @@ def validate_manifest(package: Path, contract_files: list[Path]) -> None:
     source_paths = {path.relative_to(package).as_posix() for path in contract_files}
     manifest_paths: set[str] = set()
     contract_names: set[str] = set()
+    contract_roles: set[str] = set()
     deploy_orders: set[int] = set()
 
     for index, contract in enumerate(contracts):
@@ -102,6 +103,9 @@ def validate_manifest(package: Path, contract_files: list[Path]) -> None:
         role = contract.get("role")
         if not isinstance(role, str) or not role.strip():
             fail(f"{field_prefix}.role is required")
+        if role in contract_roles:
+            fail(f"{field_prefix}.role duplicates {role!r}")
+        contract_roles.add(role)
 
         source_path_value = contract.get("path")
         if not isinstance(source_path_value, str) or not source_path_value.strip():
