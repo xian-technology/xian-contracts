@@ -40,6 +40,19 @@ def validate_layout(package: Path) -> list[Path]:
     return contract_files
 
 
+def validate_deployment_fields(contract: dict, field_prefix: str) -> int:
+    deploy_order = contract.get("deploy_order")
+    if type(deploy_order) is not int:
+        fail(f"{field_prefix}.deploy_order must be an integer")
+
+    default_chi = contract.get("default_chi")
+    if default_chi is not None and (type(default_chi) is not int or default_chi <= 0):
+        fail(f"{field_prefix}.default_chi must be a positive integer")
+    if not isinstance(contract.get("deploy_default", True), bool):
+        fail(f"{field_prefix}.deploy_default must be a boolean")
+    return deploy_order
+
+
 def validate_manifest(package: Path, contract_files: list[Path]) -> None:
     manifest_path = package / "contract-bundle.json"
     try:
@@ -118,9 +131,7 @@ def validate_manifest(package: Path, contract_files: list[Path]) -> None:
                 f"expected {expected_hash}, got {actual_hash}"
             )
 
-        deploy_order = contract.get("deploy_order")
-        if isinstance(deploy_order, bool) or not isinstance(deploy_order, int):
-            fail(f"{field_prefix}.deploy_order must be an integer")
+        deploy_order = validate_deployment_fields(contract, field_prefix)
         if deploy_order in deploy_orders:
             fail(f"{field_prefix}.deploy_order duplicates {deploy_order}")
         deploy_orders.add(deploy_order)

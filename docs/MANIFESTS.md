@@ -61,9 +61,9 @@ Required contract fields:
 - `sha256`: SHA-256 of the UTF-8 source file bytes, including line endings
 - `deploy_order`: deterministic ordering for multi-contract packages
 
-Optional contract fields supported by hub importers include `default_chi`,
-`deploy_default`, and extra metadata fields. Keep optional fields out unless
-they are useful to deploy or understand that package.
+Optional contract fields supported by hub importers include `default_chi`
+(positive JSON integer), `deploy_default` (JSON boolean), and extra metadata
+fields. Include optional fields when they help deploy or explain the package.
 
 ## Version And Commit Pins
 

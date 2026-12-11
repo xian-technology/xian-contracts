@@ -57,6 +57,28 @@ def test_manifest_rejects_reusing_source_for_two_deployments(package, capsys):
     assert "path duplicates" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("default_chi", 0),
+        ("default_chi", True),
+        ("default_chi", "1000"),
+        ("deploy_default", "false"),
+        ("deploy_default", 0),
+    ],
+)
+def test_manifest_checks_optional_deployment_fields(package, capsys, field, value):
+    manifest = package / "contract-bundle.json"
+    payload = json.loads(manifest.read_text())
+    payload["contracts"][0][field] = value
+    manifest.write_text(json.dumps(payload))
+
+    with pytest.raises(SystemExit):
+        validate_contracts.validate_manifest(package, list(package.glob("src/con_*.py")))
+
+    assert f".{field} must be" in capsys.readouterr().err
+
+
 def test_layout_requires_a_tests_directory(package, capsys):
     tests_dir = package / "tests"
     tests_dir.rename(package / "test-backup")
