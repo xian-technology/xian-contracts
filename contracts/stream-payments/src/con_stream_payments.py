@@ -180,9 +180,10 @@ def stream_id_for(sender: str, receiver: str, token_contract: str, begins, close
 
 def require_receiver(receiver: str):
     assert isinstance(receiver, str) and receiver != "", "Receiver must be provided."
-    if len(receiver) != 64 or receiver == receiver.lower():
+    key = receiver.strip()
+    if len(key) != 64 or receiver == key.lower():
         return
-    for character in receiver.lower():
+    for character in key.lower():
         if character not in "0123456789abcdef":
             return
     assert False, "Receiver key must use canonical lowercase hex."

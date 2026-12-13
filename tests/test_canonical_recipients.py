@@ -24,12 +24,13 @@ def token():
     client.flush()
 
 
-def test_transfer_rejects_noncanonical_key_without_losing_tokens(token):
+@pytest.mark.parametrize("recipient", [BAD_RECIPIENT, " " + "ab" * 32])
+def test_transfer_rejects_noncanonical_key_without_losing_tokens(token, recipient):
     before = token.balance_of(address="sys")
     with pytest.raises(AssertionError, match="canonical lowercase"):
-        token.transfer(amount=10, to=BAD_RECIPIENT, signer="sys")
+        token.transfer(amount=10, to=recipient, signer="sys")
     assert token.balance_of(address="sys") == before
-    assert token.balance_of(address=BAD_RECIPIENT) == 0
+    assert token.balance_of(address=recipient) == 0
 
 
 def test_delegated_transfer_preserves_approval_on_bad_recipient(token):
@@ -74,9 +75,10 @@ def mint_nft(nft, recipient):
     )
 
 
-def test_nft_mint_rejects_noncanonical_owner_without_creating_a_token(nft):
+@pytest.mark.parametrize("recipient", [BAD_RECIPIENT, "ab" * 32 + "\n"])
+def test_nft_mint_rejects_noncanonical_owner_without_creating_a_token(nft, recipient):
     with pytest.raises(AssertionError, match="canonical lowercase"):
-        mint_nft(nft, BAD_RECIPIENT)
+        mint_nft(nft, recipient)
     assert not nft.exists(token_id="test")
 
 

@@ -146,9 +146,10 @@ PaletteUpdatedEvent = LogEvent(
 
 
 def require_canonical_hex_account(account: str):
-    if len(account) != 64 or account == account.lower():
+    key = account.strip()
+    if len(key) != 64 or account == key.lower():
         return
-    for character in account:
+    for character in key:
         if character not in "0123456789abcdefABCDEF":
             return
     assert False, "Hex account must be a canonical lowercase 64-hex key."

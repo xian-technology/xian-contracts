@@ -13,7 +13,7 @@
       "name": "con_nameservice",
       "role": "registry",
       "path": "src/con_nameservice.py",
-      "sha256": "0895604d2ea1439455e18b83a856408410ea4a0be88d2b2520db684ddc3cf595",
+      "sha256": "5e78e4f1ca69526981e77395a8345076f1572dcde08f041a2a80686babbaea25",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [

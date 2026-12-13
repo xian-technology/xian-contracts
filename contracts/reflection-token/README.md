@@ -67,8 +67,8 @@ minimum transferable amount therefore depends on the current reflection rate.
 ## Account Identifiers
 
 Public-key account identifiers use exactly 64 lowercase hexadecimal characters.
-Transfers, approvals, minting, and authority changes reject mixed- or uppercase
-64-hex keys where those operations are supported. Named contract identifiers
+Transfers, approvals, minting, and authority changes reject mixed-case, uppercase
+or whitespace-padded 64-hex keys where those operations are supported. Named contract identifiers
 remain valid; contract calls do not silently change signed arguments.
 
 ## Validation

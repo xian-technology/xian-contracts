@@ -1,5 +1,7 @@
 # Stream Payments
 
+Use a lowercase 64-hex receiver key without surrounding whitespace or an exact contract name.
+
 Status: `candidate`
 
 This package contains a standalone escrowed token-stream contract for compatible

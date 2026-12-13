@@ -20,7 +20,7 @@
       "name": "con_xsc005_nft",
       "role": "reference_collection",
       "path": "src/con_xsc005_nft.py",
-      "sha256": "0c85f1a77c8e3b6377d8a1e323f947add33a6b39b651678a55759e46d2215cd9",
+      "sha256": "f7a30992a1ed1c240ece26a3d20985976c78b3884528ce06fb376ce5e3db8f00",
       "deploy_order": 20
     }
   ]

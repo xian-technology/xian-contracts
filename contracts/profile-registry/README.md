@@ -1,6 +1,6 @@
 # Profile Registry
 
-Hex public-key operators must use canonical lowercase spelling, at deployment
+Hex public-key operators must use lowercase spelling without surrounding whitespace, at deployment
 and when transferring operator authority. Named contract accounts retain their
 exact spelling. Username resolution remains case-insensitive.
 

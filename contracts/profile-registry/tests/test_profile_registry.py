@@ -41,8 +41,9 @@ class TestProfileRegistry(unittest.TestCase):
         )
 
     def test_mixed_case_hex_operator_cannot_lock_registry_authority(self):
-        with self.assertRaisesRegex(AssertionError, "canonical lowercase"):
-            self.registry.set_operator(operator="B" * 64, signer="sys")
+        for account in ("B" * 64, " " + "b" * 64):
+            with self.assertRaisesRegex(AssertionError, "canonical lowercase"):
+                self.registry.set_operator(operator=account, signer="sys")
         self.registry.set_operator(operator="con_governor", signer="sys")
         self.registry.set_operator(operator=self.bob, signer="con_governor")
         self.registry.set_operator(operator="sys", signer=self.bob)

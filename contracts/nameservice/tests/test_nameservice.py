@@ -124,8 +124,9 @@ class TestNameservice(unittest.TestCase):
             self.assertEqual(self.nameservice.get_owner(name=name, environment=env), recipient)
 
     def test_mixed_case_hex_manager_cannot_lock_registry_authority(self):
-        with self.assertRaisesRegex(AssertionError, "canonical lowercase"):
-            self.nameservice.set_manager(new_manager="B" * 64, signer=self.manager)
+        for account in ("B" * 64, " " + "b" * 64):
+            with self.assertRaisesRegex(AssertionError, "canonical lowercase"):
+                self.nameservice.set_manager(new_manager=account, signer=self.manager)
         self.nameservice.set_enabled(state=False, signer=self.manager)
 
     def test_empty_account_is_rejected_for_name_delivery_and_manager_rotation(self):

@@ -47,7 +47,7 @@ is for fresh deployments, not an in-place conversion of `0.2.0` lease state.
   whether the registry is enabled. Mint and renewal pricing uses a positive
   whole-token amount within the VM's decimal range.
 - Transfer recipients, approval destinations, and replacement managers must
-  be nonempty. Hex public keys must use canonical lowercase spelling, and
+  be nonempty. Hex public keys must use lowercase spelling without surrounding whitespace, and
   named contract accounts retain their exact spelling.
 - Callers whose names start with `con_` need an explicit allowlist entry to
   register a name or deliver an approved transfer. The prefix applies to the
