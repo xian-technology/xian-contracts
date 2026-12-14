@@ -14,7 +14,7 @@ controls.
 
 ## Required Platform Service
 
-Bundle `0.3.1` requires the canonical immutable `time_checkpoints` contract,
+Bundle `0.4.0` requires the canonical immutable `time_checkpoints` contract,
 protocol version 1, and its compatible node keeper. Deploying source alone does
 not provide the keeper. New principal and reward funding fail before custody
 when that service is missing, incompatible, or not ready. Financial calls
@@ -48,7 +48,9 @@ positions or migrated `0.2.0` positions.
   policy. Checkpoint resolution never charges or refunds them.
 - Reward deposits back accepted positions: each stake reserves its maximum
   possible reward before principal is transferred, so underfunded pools cannot
-  accept new stakes.
+  accept new stakes. Funding callbacks see the reserved position and reward.
+  Nested deposits and reservations survive the outer transfer. A failed
+  transfer rolls back all changes.
 - Principal, deposited rewards, and creator-owned fees/penalties are tracked as
   separate per-token liabilities. `get_token_liability(...)` exposes their
   totals for custody monitoring.

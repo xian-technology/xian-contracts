@@ -33,6 +33,9 @@ def transfer_from(amount: decimal, to: str, main_account: str):
     approvals[main_account, ctx.caller] -= amount
     balances[main_account] -= amount
     balances[to] += amount
+    if main_account == "con_actor":
+        actor = importlib.import_module(main_account)
+        actor.on_receive(token=ctx.this)
 
 @export
 def set_failure(enabled: bool):
@@ -109,11 +112,29 @@ def withdraw_with_activation_callback(pool_id: str, token: str):
     con_staking.unstake(pool_id=pool_id)
 
 @export
+def fund_both(pool_id: str, rewards_first: bool):
+    callback_pool.set(pool_id)
+    callback_armed.set(True)
+    if rewards_first:
+        callback_token.set("con_reward")
+        callback_action.set("stake")
+        deposit_rewards(pool_id)
+    else:
+        callback_token.set("con_principal")
+        callback_action.set("deposit")
+        stake(pool_id)
+
+@export
 def on_receive(token: str):
     if callback_armed.get() and token == callback_token.get():
         callback_armed.set(False)
         callback_succeeded.set(True)
-        settle(callback_pool.get(), callback_action.get())
+        if callback_action.get() == "deposit":
+            deposit_rewards(callback_pool.get())
+        elif callback_action.get() == "stake":
+            stake(callback_pool.get())
+        else:
+            settle(callback_pool.get(), callback_action.get())
 """
 
 
@@ -308,3 +329,28 @@ def test_activation_callback_cannot_recreate_or_reage_a_settled_position(system)
             signer="alice",
             environment={"now": MATURE, "block_num": 103},
         )
+
+
+@pytest.mark.parametrize("rewards_first", [False, True])
+def test_pool_preserves_both_credits_when_funding_transfers_notify_sender(system, rewards_first):
+    actor = contract(system, "con_actor")
+    first, _ = create_pools(system, apy=100)
+    actor.deposit_rewards(pool_id=first, environment={"now": START, "block_num": 2})
+    actor.fund_both(
+        pool_id=first, rewards_first=rewards_first, environment={"now": START, "block_num": 3}
+    )
+    funding = pool(system, first)
+    assert token_balance(system, "con_reward", "con_staking") == 200
+    assert token_balance(system, "con_principal", "con_staking") == 100
+    assert funding["stats"]["current_positions"] == 1
+    assert funding["config"]["total_rewards_deposited"] == 200
+    assert funding["config"]["total_rewards_reserved"] == 100
+
+    external_stake(system, first, "alice", height=4)
+    checkpoint_time(system, height=5, now=START)
+    actor.withdraw(pool_id=first, action="unstake", token="none", environment={"now": MATURE})
+    staking = contract(system, "con_staking")
+    staking.unstake(pool_id=first, signer="alice", environment={"now": MATURE})
+    assert pool(system, first)["config"]["total_rewards_paid"] == 200
+    assert pool(system, first)["config"]["total_rewards_reserved"] == 0
+    assert staking.get_token_liability(token_contract="con_reward")["total"] == 0

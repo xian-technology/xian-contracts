@@ -275,24 +275,9 @@ def stake(pool_id: str):
     
     anchor_height = request_time_anchor()
 
-    # Handle entry fee
-    entry_fee_paid = 0.0
-    if pool["entry_fee_amount"] > 0.0:
-        receive_tokens(pool["entry_fee_token"], pool["entry_fee_amount"])
-        entry_fee_paid = pool["entry_fee_amount"]
-        increase_creator_liability(
-            pool["entry_fee_token"],
-            entry_fee_paid,
-        )
-        
-        # Track fees for creator withdrawal
-        pool["creator_fees_collected"] = pool["creator_fees_collected"] + entry_fee_paid
-    
-    # Transfer stake tokens
-    receive_tokens(pool["stake_token"], pool["stake_amount"])
-    increase_principal_liability(pool["stake_token"], pool["stake_amount"])
-    
-    # Record stake
+    # Reserve the position and its reward before token callbacks. A failed
+    # transfer rolls these writes back with the rest of the transaction.
+    entry_fee_paid = max(pool["entry_fee_amount"], 0.0)
     stakes[pool_id, ctx.caller] = {
         "amount": pool["stake_amount"],
         "created_block": anchor_height,
@@ -300,7 +285,7 @@ def stake(pool_id: str):
         "reserved_reward": reserved_reward,
         "entry_fee_paid": entry_fee_paid
     }
-    
+
     # Update stats
     stats["total_staked"] = stats["total_staked"] + pool["stake_amount"]
     stats["current_positions"] = stats["current_positions"] + 1
@@ -308,7 +293,18 @@ def stake(pool_id: str):
 
     pool["total_rewards_reserved"] = pool["total_rewards_reserved"] + reserved_reward
     pools[pool_id] = pool
-    
+
+    if entry_fee_paid > 0.0:
+        fee_token = pool["entry_fee_token"]
+        receive_tokens(fee_token, entry_fee_paid)
+        increase_creator_liability(fee_token, entry_fee_paid)
+        pool = pools[pool_id]
+        pool["creator_fees_collected"] += entry_fee_paid
+        pools[pool_id] = pool
+
+    receive_tokens(pool["stake_token"], pool["stake_amount"])
+    increase_principal_liability(pool["stake_token"], pool["stake_amount"])
+
     StakeEvent({
         "pool_id": pool_id,
         "staker": ctx.caller,
@@ -425,7 +421,8 @@ def deposit_rewards(pool_id: str, amount: decimal):
     receive_tokens(pool["reward_token"], amount)
     increase_reward_liability(pool["reward_token"], amount)
     
-    # Update pool rewards
+    # Funding callbacks may have reserved rewards on this pool.
+    pool = pools[pool_id]
     pool["total_rewards_deposited"] = pool["total_rewards_deposited"] + amount
     pools[pool_id] = pool
 

@@ -13,7 +13,7 @@
       "name": "con_staking",
       "role": "staking",
       "path": "src/con_staking.py",
-      "sha256": "3160f896361488f2f379c6b1887a9ad2881404ebb9c4cdda3148f2c953e662ab",
+      "sha256": "112fcd660a1d6608f5476e5fc89e52067d2db9d96d6e28f6935d0cda3c88de00",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [
