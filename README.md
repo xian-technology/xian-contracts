@@ -107,7 +107,7 @@ canonical source.
 ```bash
 uv run python scripts/validate_contracts.py
 
-uv run --project ../xian-contracting-hub-web \
+uv run --project ../xian-hub-web \
   python -m contracting_hub.services.contract_imports \
   ../xian-contracts/contracts/nameservice/contract-bundle.json \
   --package-kind standalone
