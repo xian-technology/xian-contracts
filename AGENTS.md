@@ -2,7 +2,7 @@
 
 ## Scope
 
-- `xian-contracts` is the curated contract hub for Xian.
+- `xian-contracts` is the reusable contract library for Xian.
 - Keep reusable contracts, contract systems, and contract standards documented
   and easy to evaluate.
 - Distinguish clearly between `curated`, `candidate`, and `experimental`
@@ -48,8 +48,8 @@
 
 - Package READMEs should describe current behavior and risks, not change
   history.
-- Group tightly coupled systems like the DEX into one package instead of
-  scattering related contracts.
+- Keep product-owned sources and tests in the product repo. Link to their
+  bundle rather than copying the sources here.
 - Status labels matter. `curated` should mean documented and validated, not just
   present in the repo.
 

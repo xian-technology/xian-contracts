@@ -2,8 +2,7 @@
 
 ## Purpose
 
-`xian-contracts` is a contract hub, not a runtime repo and not a generic docs
-repo.
+`xian-contracts` is the reusable contract library. Xian Hub publishes releases from this library and product repositories.
 
 It exists to make reusable Xian contract assets:
 

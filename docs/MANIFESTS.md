@@ -1,7 +1,7 @@
 # Package Manifests
 
 `xian-contracts` packages use package-local `contract-bundle.json` files as the
-handoff contract for the contracting hub and other catalog tooling.
+handoff contract for Xian Hub and other catalog tooling.
 
 The manifest schema is the same `xian.contract_bundle.v1` shape used by product
 repos such as `xian-dex`, but each standalone package stores its manifest inside
@@ -68,7 +68,7 @@ fields. Include optional fields when they help deploy or explain the package.
 ## Version And Commit Pins
 
 Package manifests describe immutable releases. When a package is imported into
-the contracting hub, the importer stores:
+Xian Hub, the importer stores:
 
 - the manifest hash
 - every contract source hash

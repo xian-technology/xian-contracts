@@ -43,7 +43,6 @@ flowchart LR
 - `turn-based-games/`: generic turn-based match registry
 - `weighted-lottery/`: ticket-weighted lottery example
 - `xsc001/`: token interface checker
-- `xsc005/`: non-fungible token interface checker and reference collection
 
 ## Package Manifests
 
@@ -52,8 +51,10 @@ package release version, owner repo, contract names, package-relative source
 paths, source hashes, and deterministic deploy order. See
 [`../docs/MANIFESTS.md`](../docs/MANIFESTS.md) for the full standard.
 
-## DEX Ownership
+## Product ownership
 
+- The XSC-0005 checker, reference collection, tests and PixelSnek marketplace
+  live together in [xian-nft](../../xian-nft). Import its bundle directly.
 - The canonical DEX (`con_pairs`, `con_dex`, `con_dex_helper`, the LP token
   contract, tests, and web frontend) lives in the sibling `xian-dex`
   repository. Cross-contract fixtures should consume the hash-pinned

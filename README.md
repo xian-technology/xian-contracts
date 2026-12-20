@@ -1,6 +1,6 @@
 # xian-contracts
 
-`xian-contracts` is the curated contract hub for Xian. It collects reusable
+`xian-contracts` is the reusable contract library for Xian. It collects reusable
 contracts, reference contract systems, and contract standards in one place
 with consistent structure, package-level documentation, and a lightweight
 validation surface.
@@ -69,7 +69,6 @@ test storage before collection; tests do not use the host node's state directory
 | `contracts/profile-registry`         | candidate    | Social profile and channel registry scaffold with username resolution                                |
 | `contracts/scheduled-actions`        | candidate    | Allowlisted delayed-call scheduler with cancellation and execution controls                          |
 | `contracts/stream-payments`          | candidate    | Standalone escrowed token-stream contract with upfront funding, claims, shortening, forfeit, and permit relays |
-| `contracts/xsc005`                   | candidate    | XSC-0005 NFT standard checker and reference collection (the NFT product surface lives in `xian-nft`) |
 | `contracts/reflection-token`         | candidate    | Reflection token designed to integrate with the Xian DEX                                             |
 | `contracts/native-shielded-pool` | experimental | Local MatRiCT+ private payments with native XIAN escrow |
 | `contracts/lottery`                  | experimental | Creator-funded lottery with two-party commit and reveal                                              |
@@ -98,10 +97,10 @@ If you change a contract's runtime expectations or add a package, update
 the package-level `README.md`, `contract-bundle.json`, and the table above in
 the same change.
 
-## Contracting Hub Imports
+## Xian Hub Imports
 
 `xian-contracts` is the source of truth for reusable standalone contract
-packages. The contracting hub imports immutable snapshots from package-local
+packages. Xian Hub imports immutable snapshots from package-local
 `contract-bundle.json` files instead of treating manual hub entries as
 canonical source.
 
@@ -114,7 +113,9 @@ uv run --project ../xian-contracting-hub-web \
   --package-kind standalone
 ```
 
-Product-owned systems stay in their product repos. For example, DEX contracts
+Each contract name has one owning package. Product-owned systems stay in
+their product repos. The [XSC-0005 checker and reference collection](../xian-nft/contracts)
+ship together in the [Xian NFT bundle](../xian-nft/contract-bundle.json). For example, DEX contracts
 belong in `xian-dex`; only DEX-adjacent standalone adapters belong here.
 
 ## Related Docs

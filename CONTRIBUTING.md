@@ -1,6 +1,6 @@
-# Contract Hub Convention
+# Contract Library Convention
 
-Use this repo as a curated contract hub, not a loose dump of contract files.
+Each reusable contract has one owning package. Link to product bundles in their own repositories.
 
 ## Required Package Structure
 
@@ -54,8 +54,8 @@ Keep the text current-state and concise.
 
 Each package must include `contract-bundle.json` using the
 `xian.contract_bundle.v1` schema documented in
-[`docs/MANIFESTS.md`](docs/MANIFESTS.md). The manifest is the contracting hub
-import contract for that package.
+[`docs/MANIFESTS.md`](docs/MANIFESTS.md). Xian Hub uses the manifest
+to import that package.
 
 The manifest must:
 
