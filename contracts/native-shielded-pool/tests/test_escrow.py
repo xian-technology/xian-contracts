@@ -47,7 +47,7 @@ def chain():
         client.submit(
             CURRENCY.read_text(),
             name="currency",
-            constructor_args={"vk": ALICE, "initial_balances": {ALICE: 10}},
+            constructor_args={"initial_balances": {ALICE: 10}},
         )
         client.submit(
             """results = Hash()
@@ -162,7 +162,11 @@ def test_last_two_indices_and_last_escrow_atom_are_usable(chain, record):
 def test_disabled_chain_rejects_every_real_pool_entry_point():
     with ContractingClient() as client:
         client.flush()
-        client.submit(CURRENCY.read_text(), name="currency", constructor_args={"vk": ALICE})
+        client.submit(
+            CURRENCY.read_text(),
+            name="currency",
+            constructor_args={"initial_balances": {ALICE: 10}},
+        )
         client.submit(SOURCE.read_text(), name=POOL)
         pool = client.get_contract_proxy(POOL)
         for action in (pool.deposit, pool.pay, pool.withdraw):
