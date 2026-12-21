@@ -33,7 +33,6 @@ flowchart LR
 
 - `lottery/`: simple lottery example
 - `lottery-entropy/`: two-party commitment and reveal for lottery draws
-- `native-shielded-pool/`: local MatRiCT+ native XIAN escrow and note ledger
 - `nameservice/`: renewable name registry
 - `profile-registry/`: social profile and channel registry scaffold
 - `scheduled-actions/`: allowlisted delayed-call scheduler

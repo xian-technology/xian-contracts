@@ -72,7 +72,6 @@ test storage before collection; tests do not use the host node's state directory
 | `contracts/scheduled-actions`        | candidate    | Allowlisted delayed-call scheduler with cancellation and execution controls                          |
 | `contracts/stream-payments`          | candidate    | Standalone escrowed token-stream contract with upfront funding, claims, shortening, forfeit, and optional XSC-002 relays |
 | `contracts/reflection-token`         | candidate    | Reflection token designed to integrate with the Xian DEX                                             |
-| `contracts/native-shielded-pool` | experimental | Local MatRiCT+ private payments with native XIAN escrow |
 | `contracts/lottery`                  | experimental | Creator-funded lottery with two-party commit and reveal                                              |
 | `contracts/lottery-entropy`          | experimental | Shared two-party entropy commitments and draw verification                                          |
 | `contracts/turn-based-games`         | experimental | Generic match registry for turn-based games with off-chain move / state refs                         |
