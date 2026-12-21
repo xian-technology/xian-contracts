@@ -249,7 +249,7 @@ class TestStreamPayments(unittest.TestCase):
         self.client.submit(
             currency.read_text(),
             name="currency",
-            constructor_args={"vk": owner, "initial_balances": {owner: balance}},
+            constructor_args={"initial_balances": {owner: balance}},
         )
         self.client.raw_driver.set("_accounts.policy", {"version": 2, "transition_chi": 4096})
         self.client.raw_driver.set("_accounts.records:" + owner, wallet.public_record)
