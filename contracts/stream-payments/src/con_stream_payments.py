@@ -17,13 +17,20 @@ DEPOSIT_KEY = "deposit"
 NONCE_KEY = "nonce"
 
 streams = Hash()
-permits = Hash()
 sender_nonces = Hash(default_value=0)
 
 TOKEN_INTERFACE = [
     importlib.Func("transfer", args=("amount", "to")),
     importlib.Func("transfer_from", args=("amount", "to", "main_account")),
     importlib.Func("balance_of", args=("address",)),
+]
+
+
+PERMIT_INTERFACE = [
+    importlib.Func(
+        "permit",
+        args=("owner", "spender", "amount", "deadline", "nonce", "signature", "context"),
+    ),
 ]
 
 
@@ -196,6 +203,7 @@ def perform_create_stream(
     rate,
     begins,
     closes,
+    authorization=None,
 ):
     rate_value = to_decimal(rate)
 
@@ -218,6 +226,20 @@ def perform_create_stream(
         rate_value,
     )
     assert not stream_exists(stream_id), "Stream already exists."
+
+    if authorization is not None:
+        assert importlib.enforce_interface(token_contract, PERMIT_INTERFACE), (
+            "Stream relays require XSC-006."
+        )
+        token.permit(
+            owner=sender,
+            spender=ctx.this,
+            amount=deposit,
+            deadline=authorization["deadline"],
+            nonce=authorization["nonce"],
+            signature=authorization["signature"],
+            context=f"xian-stream-v1|{receiver}|{rate_value}|{begins}|{closes}",
+        )
 
     escrow_before = token.balance_of(address=ctx.this)
     token.transfer_from(
@@ -309,21 +331,6 @@ def payout_claimable_amount(stream_id: str):
     return amount
 
 
-def construct_stream_permit_msg(
-    sender: str,
-    receiver: str,
-    token_contract: str,
-    rate,
-    begins,
-    closes,
-    deadline,
-):
-    return (
-        f"{sender}:{receiver}:{token_contract}:{to_decimal(rate)}:"
-        f"{begins}:{closes}:{deadline}:{ctx.this}:{chain_id}"
-    )
-
-
 @construct
 def seed():
     pass
@@ -356,37 +363,17 @@ def create_stream_from_permit(
     begins: str,
     closes: str,
     deadline: str,
+    nonce: int,
     signature: str,
 ):
-    begins_time = parse_time(begins)
-    closes_time = parse_time(closes)
-    deadline_time = parse_time(deadline)
-
-    assert now < deadline_time, "Permit has expired."
-
-    permit_msg = construct_stream_permit_msg(
-        sender=sender,
-        receiver=receiver,
-        token_contract=token_contract,
-        rate=rate,
-        begins=begins_time,
-        closes=closes_time,
-        deadline=deadline_time,
-    )
-    permit_hash = hashlib.sha3_text(permit_msg)
-
-    assert permits[permit_hash] is None, "Permit can only be used once."
-    assert crypto.verify(sender, permit_msg, signature), "Invalid signature."
-
-    permits[permit_hash] = True
-
     return perform_create_stream(
         sender=sender,
         receiver=receiver,
         token_contract=token_contract,
         rate=rate,
-        begins=begins_time,
-        closes=closes_time,
+        begins=parse_time(begins),
+        closes=parse_time(closes),
+        authorization={"deadline": deadline, "nonce": nonce, "signature": signature},
     )
 
 

@@ -16,12 +16,14 @@ dependencies = [
 dev = [
     "pytest>=9.0.3,<10",
     "ruff>=0.15.12,<0.16",
+    "xian-tech-py[hybrid]>=0.7.1,<0.8",
 ]
 
 [tool.uv.sources]
 xian-tech-accounts = { path = "../xian-contracting/packages/xian-accounts", editable = true }
 xian-tech-contracting = { path = "../xian-contracting", editable = true }
 xian-tech-linter = { path = "../xian-linter", editable = true }
+xian-tech-py = { path = "../xian-py", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["contracts", "tests"]

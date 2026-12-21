@@ -2,7 +2,8 @@ import unittest
 from pathlib import Path
 
 from contracting.local import ContractingClient
-from xian_accounts import Ed25519Account
+from xian_py.account_master import account_backup_from_master, create_account_master
+from xian_py.hybrid import HybridWallet
 from xian_runtime_types.decimal import ContractingDecimal
 from xian_runtime_types.time import Datetime
 
@@ -62,8 +63,7 @@ class TestStreamPayments(unittest.TestCase):
         self.client = ContractingClient()
         self.client.flush()
 
-        self.alice_account = Ed25519Account.generate()
-        self.alice = self.alice_account.public_key
+        self.alice = "a" * 64
         self.bob = "b" * 64
         self.relayer = "r" * 64
 
@@ -241,54 +241,98 @@ class TestStreamPayments(unittest.TestCase):
             "forfeited",
         )
 
-    def relay_stream_permit(self):
-        begins = ts(2026, 1, 1, 0, 0, 0)
+    def signed_stream(self, balance=10):
+        master = create_account_master("local", policy_version=2)
+        wallet = HybridWallet(account_backup_from_master(master, "active"))
+        owner = wallet.public_key
+        currency = ROOT.parents[2] / "xian-configs/contracts/currency.s.py"
+        self.client.submit(
+            currency.read_text(),
+            name="currency",
+            constructor_args={"vk": owner, "initial_balances": {owner: balance}},
+        )
+        self.client.raw_driver.set("_accounts.policy", {"version": 2, "transition_chi": 4096})
+        self.client.raw_driver.set("_accounts.records:" + owner, wallet.public_record)
+        self.client.raw_driver.commit()
+
+        begins = ts(2026, 1, 1)
         closes = ts(2026, 1, 1, 0, 0, 10)
-        self.token.approve(
-            amount=ContractingDecimal("2.5"),
-            to="con_stream_payments",
-            signer=self.alice,
+        deadline = ts(2026, 1, 1, 1)
+        proof = wallet.sign_permit(
+            token_contract="currency",
+            spender="con_stream_payments",
+            amount="2.5",
+            deadline=deadline,
+            nonce=0,
+            context=f"xian-stream-v1|{self.bob}|0.25|{begins}|{closes}",
         )
-
-        permit_message = (
-            f"{self.alice}:{self.bob}:con_token:0.25:{begins}:{closes}:"
-            f"{ts(2026, 1, 1, 1, 0, 0)}:con_stream_payments:local"
-        )
-        signature = self.alice_account.sign_message(permit_message)
-
-        return self.streams.create_stream_from_permit(
-            sender=self.alice,
-            token_contract="con_token",
+        return self.client.get_contract_proxy("currency"), dict(
+            sender=owner,
+            token_contract="currency",
             receiver=self.bob,
             rate=ContractingDecimal("0.250"),
             begins=begins,
             closes=closes,
-            deadline=ts(2026, 1, 1, 1, 0, 0),
-            signature=signature,
+            deadline=deadline,
+            nonce=0,
+            signature=proof,
             signer=self.relayer,
-            environment={
-                "now": Datetime(2026, 1, 1, 0, 0, 0),
-                "chain_id": "local",
-            },
+            environment={"now": Datetime(2026, 1, 1), "chain_id": "local"},
         )
 
-    def test_strict_accounts_cannot_create_a_stream_with_a_legacy_permit(self):
-        self.client.raw_driver.set("_accounts.policy", {"version": 2, "transition_chi": 100})
-        self.client.raw_driver.commit()
-        with self.assertRaises(AssertionError):
-            self.relay_stream_permit()
-        self.assertEqual(self.token.balance_of(address="con_stream_payments"), 0)
+    def test_account_permit_funds_escrow_once_without_prior_approval(self):
+        token, args = self.signed_stream()
+        owner = args["sender"]
+        stream_id = self.streams.create_stream_from_permit(**args)
+        self.assertEqual(self.streams.stream_info(stream_id=stream_id)["sender"], owner)
+        self.assertEqual(token.balance_of(address="con_stream_payments"), ContractingDecimal("2.5"))
+        self.assertEqual(token.approvals[owner, "con_stream_payments"], 0)
+        self.assertEqual(token.permit_nonces[owner], 1)
+        with self.assertRaisesRegex(AssertionError, "nonce"):
+            self.streams.create_stream_from_permit(**args)
+
+    def test_relay_binds_receiver_and_schedule_even_for_the_same_budget(self):
+        token, args = self.signed_stream()
+        for change in (
+            {"receiver": "other"},
+            {"begins": ts(2026, 1, 2), "closes": ts(2026, 1, 2, 0, 0, 10)},
+            {"rate": ContractingDecimal("0.5"), "closes": ts(2026, 1, 1, 0, 0, 5)},
+            {"signature": "00" * 64},
+        ):
+            with (
+                self.subTest(change=change),
+                self.assertRaisesRegex(AssertionError, "Invalid account permit"),
+            ):
+                self.streams.create_stream_from_permit(**(args | change))
+        self.assertIsNone(token.quick_read("permit_nonces", args["sender"]))
+        self.assertEqual(token.balance_of(address="con_stream_payments"), 0)
+
+    def test_failed_funding_rolls_back_permit(self):
+        token, args = self.signed_stream(balance=1)
+        with self.assertRaisesRegex(AssertionError, "Not enough coins"):
+            self.streams.create_stream_from_permit(**args)
+        self.assertIsNone(token.quick_read("permit_nonces", args["sender"]))
+        self.assertIsNone(token.quick_read("approvals", args["sender"], ["con_stream_payments"]))
+        token.quick_write("balances", args["sender"], 10)
+        self.streams.create_stream_from_permit(**args)
+        self.assertEqual(token.permit_nonces[args["sender"]], 1)
+
+    def test_relay_requires_permit_support_even_with_existing_approval(self):
+        self.token.approve(amount=10, to="con_stream_payments", signer=self.alice)
+        with self.assertRaisesRegex(AssertionError, "XSC-006"):
+            self.streams.create_stream_from_permit(
+                sender=self.alice,
+                token_contract="con_token",
+                receiver=self.bob,
+                rate=1,
+                begins=ts(2026, 1, 1),
+                closes=ts(2026, 1, 1, 0, 0, 10),
+                deadline=ts(2026, 1, 1, 1),
+                nonce=0,
+                signature="",
+                signer=self.relayer,
+            )
         self.assertEqual(self.token.balance_of(address=self.alice), 500000)
-
-    def test_create_stream_from_permit_supports_relayer(self):
-        stream_id = self.relay_stream_permit()
-        self.assertEqual(
-            self.streams.stream_info(stream_id=stream_id)["sender"],
-            self.alice,
-        )
-        self.assertEqual(
-            self.token.balance_of(address="con_stream_payments"), ContractingDecimal("2.5")
-        )
 
     def test_duplicate_schedule_parameters_get_unique_stream_ids(self):
         begins = ts(2026, 1, 1, 0, 0, 0)

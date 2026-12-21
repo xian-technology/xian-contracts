@@ -51,13 +51,20 @@ jobs:
           ref: main
           path: xian-dex
 
-      - name: Use matching linter and DEX branches when available
+      - name: Checkout xian-py for account permit integration
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/xian-py
+          ref: main
+          path: xian-py
+
+      - name: Use matching linter, DEX and SDK branches when available
         env:
           MATCHING_BRANCH: ${{ github.head_ref || github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
-          for repo in xian-linter xian-dex; do
+          for repo in xian-linter xian-dex xian-py; do
             remote="https://github.com/${{ github.repository_owner }}/${repo}"
             if git ls-remote --exit-code --heads "$remote" "$MATCHING_BRANCH" >/dev/null 2>&1; then
               git -C "$repo" fetch --depth=1 origin "$MATCHING_BRANCH"

@@ -23,7 +23,7 @@ token contract. Each stream:
 - lets the sender or receiver claim accrued value over time
 - allows the sender to shorten a stream and receive the unvested refund
 - allows the receiver to forfeit the future part of a stream
-- supports signer-authorized `create_stream_from_permit(...)` relays
+- supports `create_stream_from_permit(...)` relays for XSC-006 tokens
 
 ## Implementation Model
 
@@ -64,15 +64,31 @@ The stream escrow contract cannot be its own receiver. Receivers that are
 lowercase; named destinations retain their exact spelling. Permit parameters
 are validated without silently changing their signed values.
 
+## Creating a stream
+
+For `create_stream`, approve the escrow contract on the token first.
+For a relay, choose a trusted token that supports
+[XSC-006](https://github.com/xian-technology/xian-xips/tree/main/XSC006_account_permits).
+The sender signs a permit for the full deposit with the deployed stream
+contract as spender and this exact context, with placeholders replaced.
+
+```text
+xian-stream-v1|{receiver}|{rate}|{begins}|{closes}
+```
+
+Use the canonical decimal rate and UTC times in `YYYY-MM-DD HH:MM:SS`.
+The relayer supplies the stream terms, sender, permit deadline, token nonce
+and signature to `create_stream_from_permit`. The token checks the proof
+and replaces the allowance. The stream contract spends it immediately.
+A failed deposit rolls back the allowance and nonce. The stream ID uses
+a separate sender nonce.
+
 ## Caveats
 
 - `change_close_time(...)` only supports shortening or immediate close. It does
   not support extending a stream in place.
 - `close_balance_finalize(...)` settles an already-ended stream through its
   existing close time.
-- `create_stream_from_permit(...)` authorizes the stream parameters, but the
-  sender must approve `con_stream_payments` on the token
-  contract for the escrow transfer to succeed.
 
 ## Validation
 
@@ -83,10 +99,6 @@ This package is covered by:
 
 The test suite covers escrow funding, accrual, shortening/refunds, forfeit,
 multi-day elapsed-time calculation, duplicate schedules via sender nonce, and
-permit-based creation.
-
-A legacy stream permit carries one Ed25519 signature. Native account enrollment
-closes this authorization path for the signer; strict account policy version 2
-closes it for every signer. A hybrid account can approve the escrow on the
-token contract and submit `create_stream` as its own transaction. Existing
-streams settle under their original rules.
+account-based relays against the sibling `xian-configs` currency contract.
+The tests sign with the sibling `xian-py` SDK and check replay, altered
+terms, failed funding and tokens without permits.

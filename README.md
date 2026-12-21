@@ -37,6 +37,8 @@ uv run pytest
 ```
 
 The package validator compiles the authored sources for `xian_vm_v2` and validates their artifacts. Package tests execute that profile with the native VM.
+The stream relay tests sign with the sibling `xian-py` SDK and exercise the
+`currency` contract from `xian-configs` under strict account policy.
 The staking and nameservice tests also load the canonical successor checkpoint
 service from the sibling `xian-configs` checkout and explicitly exercise its
 reserved node keeper. Their bundles declare that platform dependency.
@@ -68,7 +70,7 @@ test storage before collection; tests do not use the host node's state directory
 | `contracts/xsc001`                   | curated      | Token interface checker contract                                                                     |
 | `contracts/profile-registry`         | candidate    | Social profile and channel registry scaffold with username resolution                                |
 | `contracts/scheduled-actions`        | candidate    | Allowlisted delayed-call scheduler with cancellation and execution controls                          |
-| `contracts/stream-payments`          | candidate    | Standalone escrowed token-stream contract with upfront funding, claims, shortening, forfeit, and permit relays |
+| `contracts/stream-payments`          | candidate    | Standalone escrowed token-stream contract with upfront funding, claims, shortening, forfeit, and optional XSC-006 relays |
 | `contracts/reflection-token`         | candidate    | Reflection token designed to integrate with the Xian DEX                                             |
 | `contracts/native-shielded-pool` | experimental | Local MatRiCT+ private payments with native XIAN escrow |
 | `contracts/lottery`                  | experimental | Creator-funded lottery with two-party commit and reveal                                              |

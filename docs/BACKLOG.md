@@ -2,9 +2,6 @@
 
 ## High Value Follow-Up
 
-- Add broader integration coverage for `stream-payments` against a permit-aware
-  token once a common permit surface is standardized across curated token
-  packages.
 - Track DEX hardening and test-depth follow-up in the sibling `xian-dex`
   repository.
 
