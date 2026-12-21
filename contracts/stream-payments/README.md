@@ -23,7 +23,7 @@ token contract. Each stream:
 - lets the sender or receiver claim accrued value over time
 - allows the sender to shorten a stream and receive the unvested refund
 - allows the receiver to forfeit the future part of a stream
-- supports `create_stream_from_permit(...)` relays for XSC-006 tokens
+- supports `create_stream_from_permit(...)` relays for XSC-002 tokens
 
 ## Implementation Model
 
@@ -68,7 +68,7 @@ are validated without silently changing their signed values.
 
 For `create_stream`, approve the escrow contract on the token first.
 For a relay, choose a trusted token that supports
-[XSC-006](https://github.com/xian-technology/xian-xips/tree/main/XSC006_account_permits).
+[XSC-002](https://github.com/xian-technology/xian-xips/tree/main/XSC002_account_permits).
 The sender signs a permit for the full deposit with the deployed stream
 contract as spender and this exact context, with placeholders replaced.
 

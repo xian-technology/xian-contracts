@@ -229,7 +229,7 @@ def perform_create_stream(
 
     if authorization is not None:
         assert importlib.enforce_interface(token_contract, PERMIT_INTERFACE), (
-            "Stream relays require XSC-006."
+            "Stream relays require XSC-002."
         )
         token.permit(
             owner=sender,

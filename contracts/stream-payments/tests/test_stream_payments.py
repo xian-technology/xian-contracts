@@ -319,7 +319,7 @@ class TestStreamPayments(unittest.TestCase):
 
     def test_relay_requires_permit_support_even_with_existing_approval(self):
         self.token.approve(amount=10, to="con_stream_payments", signer=self.alice)
-        with self.assertRaisesRegex(AssertionError, "XSC-006"):
+        with self.assertRaisesRegex(AssertionError, "XSC-002"):
             self.streams.create_stream_from_permit(
                 sender=self.alice,
                 token_contract="con_token",

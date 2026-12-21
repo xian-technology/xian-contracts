@@ -3,8 +3,8 @@
   "schema_version": 1,
   "name": "stream-payments",
   "display_name": "Stream Payments",
-  "version": "0.3.0",
-  "description": "Escrowed token streams with optional XSC-006 account permit relays.",
+  "version": "0.3.1",
+  "description": "Escrowed token streams with optional XSC-002 account permit relays.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-contracts"
   },
@@ -13,7 +13,7 @@
       "name": "con_stream_payments",
       "role": "streaming",
       "path": "src/con_stream_payments.py",
-      "sha256": "200a6bc7913401a4994a7d55476e7d62813ab17e6a4dd65c5be0c3f1966d7373",
+      "sha256": "a24bc79ba9b9b64b0ce1f5c4a3df9ed3ae94e51f4c628867c61707dc41a8830e",
       "deploy_order": 10
     }
   ]
