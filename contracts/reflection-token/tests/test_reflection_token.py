@@ -43,6 +43,24 @@ class TestReflectionToken(unittest.TestCase):
             difference = -difference
         self.assertLessEqual(difference, TOLERANCE)
 
+    def test_excluded_holder_can_always_send_its_full_balance(self):
+        """An escrow that received X pays out X, whatever other holders did."""
+        self.token.transfer(amount=ContractingDecimal("0.01"), to=self.alice, signer=self.operator)
+        self.token.transfer(amount=ContractingDecimal("0.02"), to=self.bob, signer=self.operator)
+        for address in ("con_escrow", "con_vault", self.dex):
+            self.token.exclude_from_rewards(address=address, signer=self.operator)
+        self.token.exclude_from_rewards(address=self.operator, signer=self.operator)
+        self.token.set_fee_target(address=self.dex, enabled=True, signer=self.operator)
+        self.token.transfer(amount=100, to=self.dex, signer=self.operator)
+
+        amount = ContractingDecimal("1000000.123456789")
+        for sender in (self.alice, self.bob) * 4:
+            self.token.transfer(amount=amount, to="con_escrow", signer=self.operator)
+            share = self.token.balance_of(address=sender) / 3
+            self.token.transfer(amount=share, to="con_vault", signer=sender)
+            self.token.transfer(amount=amount, to=self.operator, signer="con_escrow")
+            self.assertEqual(self.token.balance_of(address="con_escrow"), 0)
+
     def test_excluding_holder_preserves_balance(self):
         self.token.transfer(amount=1000, to=self.alice, signer=self.operator)
         before = self.token.balance_of(address=self.alice, signer=self.operator)
