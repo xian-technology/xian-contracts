@@ -670,7 +670,7 @@ dev = [
 
 [[package]]
 name = "xian-tech-linter"
-version = "0.5.1"
+version = "0.6.0"
 source = { editable = "../xian-linter" }
 dependencies = [
     { name = "pydantic" },
