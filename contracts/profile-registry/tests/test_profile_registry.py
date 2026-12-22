@@ -70,12 +70,12 @@ class TestProfileRegistry(unittest.TestCase):
         for name in ("con_treasury", "CON_treasury"):
             with self.assertRaisesRegex(AssertionError, "contract account"):
                 self.register(self.bob, name)
-        self.register(self.bob, "bob")
+        self.register(self.bob, "conrad")
         with self.assertRaisesRegex(AssertionError, "contract account"):
             self.registry.update_profile(username="con_treasury", signer=self.bob)
 
         channel = self.registry.add_channel_members(
-            channel_name="ops", members=["bob"], signer=self.alice
+            channel_name="ops", members=["conrad"], signer=self.alice
         )
         self.assertEqual(channel["members"], [self.alice, "con_treasury", self.bob])
         self.assertEqual(

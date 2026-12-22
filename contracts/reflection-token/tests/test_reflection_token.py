@@ -61,6 +61,62 @@ class TestReflectionToken(unittest.TestCase):
             self.token.transfer(amount=amount, to=self.operator, signer="con_escrow")
             self.assertEqual(self.token.balance_of(address="con_escrow"), 0)
 
+    def test_no_holder_can_send_more_than_its_balance(self):
+        one = ContractingDecimal("0.000001")
+        for holder in (self.alice, "con_escrow"):
+            self.token.transfer(amount=1000, to=holder, signer=self.operator)
+        self.token.exclude_from_rewards(address="con_escrow", signer=self.operator)
+        for holder in (self.alice, "con_escrow"):
+            with self.assertRaisesRegex(AssertionError, "Not enough coins to send"):
+                self.token.transfer(amount=1000 + one, to=self.bob, signer=holder)
+            self.token.approve(amount=2000, to=self.bob, signer=holder)
+            with self.assertRaisesRegex(AssertionError, "Not enough coins to send"):
+                self.token.transfer_from(
+                    amount=1000 + one, to=self.bob, main_account=holder, signer=self.bob
+                )
+            for amount in (0, -1):
+                with self.assertRaisesRegex(AssertionError, "negative balances"):
+                    self.token.transfer(amount=amount, to=self.bob, signer=holder)
+            self.assertEqual(self.token.balance_of(address=holder), 1000)
+        self.assertEqual(self.token.balance_of(address=self.bob), 0)
+
+    def test_rewards_restart_after_the_last_holder_left(self):
+        """Rounding dust left without a holder must not freeze later transfers."""
+        self.token.set_fee_target(address=self.dex, enabled=True, signer=self.operator)
+        for fee_amount in ("0.1", "7", "1234.567", "33333333.3"):
+            for leave in ("exclude", "send"):
+                with self.subTest(fee_amount=fee_amount, leave=leave):
+                    self.token.transfer(
+                        amount=ContractingDecimal(fee_amount), to=self.dex, signer=self.operator
+                    )
+                    for holder in (self.dex, self.operator):
+                        self.token.exclude_from_rewards(address=holder, signer=self.operator)
+                    self.token.transfer(amount=900, to=self.alice, signer=self.operator)
+                    if leave == "exclude":
+                        self.token.exclude_from_rewards(address=self.alice, signer=self.operator)
+                    else:
+                        self.token.transfer(
+                            amount=self.token.balance_of(address=self.alice),
+                            to=self.operator,
+                            signer=self.alice,
+                        )
+                    self.token.transfer(amount=50, to=self.bob, signer=self.operator)
+                    self.assertAmountEqual(self.token.balance_of(address=self.bob), 50)
+                    self.token.transfer(
+                        amount=self.token.balance_of(address=self.bob),
+                        to=self.operator,
+                        signer=self.bob,
+                    )
+                    for holder in (self.dex, self.operator, self.alice):
+                        if self.token.is_excluded_from_rewards(address=holder):
+                            self.token.include_in_rewards(address=holder, signer=self.operator)
+                    if self.token.balance_of(address=self.alice) > 0:
+                        self.token.transfer(
+                            amount=self.token.balance_of(address=self.alice),
+                            to=self.operator,
+                            signer=self.alice,
+                        )
+
     def test_excluding_holder_preserves_balance(self):
         self.token.transfer(amount=1000, to=self.alice, signer=self.operator)
         before = self.token.balance_of(address=self.alice, signer=self.operator)
