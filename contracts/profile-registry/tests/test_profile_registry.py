@@ -60,6 +60,28 @@ class TestProfileRegistry(unittest.TestCase):
             )
         self.assertIsNone(self.client.raw_driver.get("con_bad_profile.__source__"))
 
+    def test_username_cannot_impersonate_a_contract_account(self):
+        self.register(self.alice, "alice")
+        self.register("con_treasury", "treasury")
+        self.registry.create_channel(
+            channel_name="ops", members=["con_treasury"], signer=self.alice
+        )
+
+        for name in ("con_treasury", "CON_treasury"):
+            with self.assertRaisesRegex(AssertionError, "contract account"):
+                self.register(self.bob, name)
+        self.register(self.bob, "bob")
+        with self.assertRaisesRegex(AssertionError, "contract account"):
+            self.registry.update_profile(username="con_treasury", signer=self.bob)
+
+        channel = self.registry.add_channel_members(
+            channel_name="ops", members=["bob"], signer=self.alice
+        )
+        self.assertEqual(channel["members"], [self.alice, "con_treasury", self.bob])
+        self.assertEqual(
+            self.registry.get_profile(account="con_treasury")["account"], "con_treasury"
+        )
+
     def test_usernames_resolve_case_insensitively(self):
         self.register(self.alice, "Alice")
 

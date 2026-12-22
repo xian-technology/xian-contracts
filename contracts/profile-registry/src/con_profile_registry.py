@@ -129,6 +129,8 @@ def store_username(account: str, username: str):
         "username",
         MAX_USERNAME_LENGTH,
     )
+    # Lookups accept an account or a username, so the two must never overlap.
+    assert not normalized.startswith("con_"), "username cannot be a contract account."
     if previous == normalized:
         return normalized
 

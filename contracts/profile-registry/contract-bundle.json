@@ -13,7 +13,7 @@
       "name": "con_profile_registry",
       "role": "registry",
       "path": "src/con_profile_registry.py",
-      "sha256": "24921d3e5744343e6bea00118a6530e03d85b7e5c25010686e7ca0ce895f02e4",
+      "sha256": "3bed2650f674fa21133825c2a09664c10442287fa1a3c8effda7826fc24d0c4f",
       "deploy_order": 10
     }
   ]
