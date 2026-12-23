@@ -42,6 +42,8 @@ The stream relay tests sign with the sibling `xian-py` SDK and exercise the
 The staking and nameservice tests also load the canonical successor checkpoint
 service from the sibling `xian-configs` checkout and explicitly exercise its
 reserved node keeper. Their bundles declare that platform dependency.
+The nameservice tests run the XSC-006 interface checker from the sibling
+`xian-xips` checkout.
 
 The repository's `conftest.py` directs default contract clients to disposable
 test storage before collection; tests do not use the host node's state directory.
@@ -65,7 +67,7 @@ test storage before collection; tests do not use the host node's state directory
 
 | Package                              | Status       | Purpose                                                                                              |
 | ------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------- |
-| `contracts/nameservice`              | curated      | Manager-governed name registry with renewal and primary-name mapping                                 |
+| `contracts/nameservice`              | curated      | Manager-governed name registry with renewal, public records and XSC-006 lookups                      |
 | `contracts/staking`                  | curated      | Annualized multi-pool staking with funded rewards, custody liabilities, and excess-only recovery      |
 | `contracts/xsc001`                   | curated      | Token interface checker contract                                                                     |
 | `contracts/profile-registry`         | candidate    | Social profile and channel registry scaffold with username resolution                                |

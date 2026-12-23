@@ -33,7 +33,7 @@ flowchart LR
 
 - `lottery/`: simple lottery example
 - `lottery-entropy/`: two-party commitment and reveal for lottery draws
-- `nameservice/`: renewable name registry
+- `nameservice/`: renewable name registry with XSC-006 lookups
 - `profile-registry/`: social profile and channel registry scaffold
 - `scheduled-actions/`: allowlisted delayed-call scheduler
 - `reflection-token/`: fee-on-transfer reflection token

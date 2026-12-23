@@ -1,27 +1,53 @@
 import currency
 import time_checkpoints
 
-manager = Variable()
-names = Hash(default_value=False)
-balances = Hash(default_value=0)
-approvals = Hash(default_value=0)
-ownership_generation = Hash(default_value=0)
-approval_generation = Hash(default_value=0)
-lease_anchor_heights = Hash(default_value=None)
-lease_base_expiries = Hash(default_value=None)
-lease_period_days = Hash(default_value=0)
-owners = Hash(default_value=None)
+MIN_NAME_LENGTH = 3
+# Shorter than an account key, so a name can never look like one.
+MAX_NAME_LENGTH = 32
+MAX_RECORDS = 20
+MAX_RECORD_KEY_LENGTH = 64
+MAX_RECORD_VALUE_LENGTH = 256
+RECORD_KEY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789._-"
 
+manager = Variable()
 mint_price = Variable()
-royalty_fee_percentage = Variable()
 registration_period = Variable()
 contracts_allowlist = Variable()
 enabled = Variable()
 
-main_name_to_address = Hash(default_value=None)
-address_to_main_name = Hash(default_value=None)
+owners = Hash(default_value=None)
+lease_anchor_heights = Hash(default_value=None)
+lease_base_expiries = Hash(default_value=None)
+lease_period_days = Hash(default_value=0)
 
-BLACKLIST_NAMES = ["dao", "validators", "rewards", "submission", "currency", "foundation"]
+# Counts how often a name got a new owner. Approvals, records and primary names
+# belong to one generation, so none of them outlives the ownership it came from.
+generations = Hash(default_value=0)
+approvals = Hash(default_value=False)
+name_records = Hash(default_value=None)
+primary_names = Hash(default_value=None)
+
+NameRegisteredEvent = LogEvent(
+    "NameRegistered",
+    {"name": indexed(str), "owner": indexed(str)},
+)
+NameRenewedEvent = LogEvent(
+    "NameRenewed",
+    {"name": indexed(str), "owner": indexed(str)},
+)
+NameTransferredEvent = LogEvent(
+    "NameTransferred",
+    {"name": indexed(str), "from": indexed(str), "to": indexed(str)},
+)
+PrimaryNameChangedEvent = LogEvent(
+    "PrimaryNameChanged",
+    {"address": indexed(str), "name": indexed(str)},
+)
+RecordChangedEvent = LogEvent(
+    "RecordChanged",
+    {"name": indexed(str), "key": indexed(str), "value": str},
+)
+
 
 @construct
 def seed():
@@ -29,7 +55,6 @@ def seed():
     enabled.set(False)
     contracts_allowlist.set([])
     mint_price.set(1)
-    royalty_fee_percentage.set(2)
     registration_period.set(365)
 
 
@@ -82,12 +107,9 @@ def require_account(account: str):
             return
     assert False, "Hex account must be a canonical lowercase 64-hex key."
 
+
 def assert_is_manager():
     assert ctx.caller == manager.get(), "You are not the manager"
-
-
-def assert_is_owner(address: str, name: str):
-    assert balances[address, name] == 1, "You are not the owner of this name"
 
 
 def assert_if_contract_is_approved(contract: str):
@@ -95,196 +117,182 @@ def assert_if_contract_is_approved(contract: str):
         assert contract in contracts_allowlist.get(), "This contract is not allowed to interact with this contract"
 
 
-def assert_is_approved_for_transfer(main_account: str, to: str, name: str):
-    assert approvals[main_account, to, name] == 1, "Name is not approved for transfer"
-    assert approval_generation[main_account, to, name] == ownership_generation[name], "Name is not approved for transfer"
-
-
-def assert_is_not_blacklisted(name: str):
-    assert name not in BLACKLIST_NAMES, "Name is blacklisted"
-
-
 def is_expired(name: str):
     expiry = effective_expiry(name)
-    if expiry is None:
-        return False
-    return now >= expiry
+    return expiry is not None and now >= expiry
 
 
-def assert_is_not_expired(name: str):
-    assert not is_expired(name), "Name is expired"
+# The stored spelling of a name, or None for text that can never be a name.
+def canonical_name(name: str):
+    if not (MIN_NAME_LENGTH <= len(name) <= MAX_NAME_LENGTH):
+        return None
+    if not (name.isascii() and name.isalnum()):
+        return None
+    return name.lower()
 
-def assert_is_enabled():
-    assert enabled.get(), "Contract is not enabled"
+
+# The stored spelling of a registered name that has not expired, or None.
+def active_name(name: str):
+    key = canonical_name(name)
+    if key is None or owners[key] is None or is_expired(key):
+        return None
+    return key
+
+
+def require_owned_name(name: str, account: str):
+    key = active_name(name)
+    assert key is not None and owners[key] == account, (
+        "You do not own this name, or it has expired."
+    )
+    return key
+
+
+def set_owner(key: str, owner: str):
+    owners[key] = owner
+    generations[key] += 1
+
+
+def start_lease(key: str, base: Any, days: int):
+    price = mint_price.get()
+    anchor_height = request_time_anchor()
+    currency.transfer_from(amount=price, to=manager.get(), main_account=ctx.caller)
+    lease_anchor_heights[key] = anchor_height
+    lease_base_expiries[key] = base
+    lease_period_days[key] = days
+
+
+def move_name(key: str, owner: str, to: str):
+    require_account(to)
+    assert to != owner, "This account already owns the name."
+    set_owner(key, to)
+    NameTransferredEvent({"name": key, "from": owner, "to": to})
+
+
+# Lookups (XSC-0006)
+
+@export
+def resolve(name: str):
+    return owner_of(name)
+
+
+@export
+def owner_of(name: str):
+    key = active_name(name)
+    return None if key is None else owners[key]
+
+
+@export
+def primary_name(address: str):
+    primary = primary_names[address]
+    if primary is None:
+        return None
+    name = primary["name"]
+    if primary["generation"] != generations[name]:
+        return None
+    return active_name(name)
+
+
+@export
+def expiry_of(name: str):
+    key = active_name(name)
+    return None if key is None else effective_expiry(key)
+
+
+@export
+def get_records(name: str):
+    key = active_name(name)
+    if key is None:
+        return None
+    return name_records[key, generations[key]] or {}
 
 
 # User functions
 
 @export
 def mint_name(name: str):
-    assert_is_enabled()
+    assert enabled.get(), "Contract is not enabled"
     assert_if_contract_is_approved(ctx.caller)
 
-    name = name.lower()
-    assert_is_not_blacklisted(name)
-    assert name.isalnum() and name.isascii(), "Name must be alphanumeric and ascii"
-    assert len(name) >= 3, "The minimum length is 3 characters"
-    assert len(name) <= 32, "The maximum length is 32 characters"  
+    key = canonical_name(name)
+    assert key is not None, "A name has 3 to 32 letters (a-z) and digits."
+    assert not importlib.exists(key), "This is the name of a contract."
+    assert active_name(key) is None, "Name already exists and has not expired yet."
 
-    if owners[name]:
-        assert is_expired(name), "Name already exists and has not expired yet."
+    start_lease(key, None, validate_lease_days(registration_period.get()))
+    set_owner(key, ctx.caller)
+    NameRegisteredEvent({"name": key, "owner": ctx.caller})
+
+
+@export
+def renew_name(name: str):
+    key = require_owned_name(name, ctx.caller)
+
+    base = effective_expiry(key)
     days = validate_lease_days(registration_period.get())
-    price = mint_price.get()
-    anchor_height = request_time_anchor()
-    if owners[name]:
-        balances[owners[name], name] = 0
-        if address_to_main_name[owners[name]] == name:
-            address_to_main_name[owners[name]] = None
-        main_name_to_address[name] = None
-
-    currency.transfer_from(amount=price, to=manager.get(), main_account=ctx.caller)
-
-    names[name] = {} # This is a place for data to be stored by the current owner.. DNS, IPFS, etc
-    lease_anchor_heights[name] = anchor_height
-    lease_base_expiries[name] = None
-    lease_period_days[name] = days
-    balances[ctx.caller, name] = 1
-    owners[name] = ctx.caller
-    ownership_generation[name] += 1
+    if base is None:
+        base = lease_base_expiries[key]
+        days = lease_period_days[key] + days
+    start_lease(key, base, validate_lease_days(days, base))
+    NameRenewedEvent({"name": key, "owner": ctx.caller})
 
 
 @export
 def transfer(name: str, to: str):
-    require_account(to)
-    assert_is_not_expired(name)
-    assert to != ctx.caller, "You cannot transfer to yourself"
-    assert name != "", "Please specify the Name you want to transfer"
-    assert_is_owner(ctx.caller, name)
-
-    balances[ctx.caller, name] = 0
-    balances[to, name] = 1
-
-    main_name_to_address[name] = None
-    if get_address_to_main_name(ctx.caller) == name:
-        address_to_main_name[ctx.caller] = None
-    owners[name] = to
-    ownership_generation[name] += 1
-    approvals[ctx.caller, to, name] = 0
+    move_name(require_owned_name(name, ctx.caller), ctx.caller, to)
 
 
 @export
 def approve(name: str, to: str):
     require_account(to)
-    assert_is_not_expired(name)
-    assert_is_owner(ctx.caller, name)
-    approvals[ctx.caller, to, name] = 1
-    approval_generation[ctx.caller, to, name] = ownership_generation[name]
+    key = require_owned_name(name, ctx.caller)
+    approvals[key, generations[key], to] = True
 
 
 @export
 def revoke_approval(name: str, to: str):
-    assert_is_not_expired(name)
-    assert_is_owner(ctx.caller, name)
-    approvals[ctx.caller, to, name] = 0
+    key = require_owned_name(name, ctx.caller)
+    approvals[key, generations[key], to] = None
 
 
 @export
 def transfer_from(name: str, to: str, main_account: str):
     require_account(to)
     assert_if_contract_is_approved(ctx.caller)
-    assert to != main_account, "You cannot transfer to yourself"
-    assert name != "", "Please specify the Name you want to transfer"
-    assert_is_not_expired(name)
-    assert_is_owner(main_account, name)
-    assert_is_approved_for_transfer(main_account, to, name)
-
-    approvals[main_account, to, name] = 0
-    balances[main_account, name] = 0
-    balances[to, name] = 1
-
-    main_name_to_address[name] = None
-    if get_address_to_main_name(main_account) == name:
-        address_to_main_name[main_account] = None
-    owners[name] = to
-    ownership_generation[name] += 1
+    key = require_owned_name(name, main_account)
+    assert approvals[key, generations[key], to], "Name is not approved for transfer"
+    move_name(key, main_account, to)
 
 
 @export
-def set_main_name_to_caller(name: str):
-    assert_is_not_expired(name)
-    assert_is_owner(ctx.caller, name)
-
-    if get_address_to_main_name(ctx.caller):
-        main_name_to_address[get_address_to_main_name(ctx.caller)] = None
-
-    main_name_to_address[name] = ctx.caller
-    address_to_main_name[ctx.caller] = name
+def set_primary_name(name: str):
+    key = require_owned_name(name, ctx.caller)
+    primary_names[ctx.caller] = {"name": key, "generation": generations[key]}
+    PrimaryNameChangedEvent({"address": ctx.caller, "name": key})
 
 
+# Changes the given records and keeps all others. Empty text removes a record.
 @export
-def set_data(name: str, data: dict):
-    assert_is_not_expired(name)
-    assert_is_owner(ctx.caller, name)
+def set_records(name: str, records: dict):
+    key = require_owned_name(name, ctx.caller)
+    current = get_records(key)
+    for field, value in records.items():
+        assert isinstance(field, str) and 0 < len(field) <= MAX_RECORD_KEY_LENGTH, (
+            "A record key must be text of 1 to 64 characters."
+        )
+        assert field.strip(RECORD_KEY_CHARS) == "", (
+            "A record key uses only a-z, 0-9, '.', '_' and '-'."
+        )
+        assert isinstance(value, str) and len(value) <= MAX_RECORD_VALUE_LENGTH, (
+            "A record value must be text of at most 256 characters."
+        )
+        if value == "":
+            current.pop(field, None)
+        else:
+            current[field] = value
+        RecordChangedEvent({"name": key, "key": field, "value": value})
+    assert len(current) <= MAX_RECORDS, "A name can hold at most 20 records."
+    name_records[key, generations[key]] = current
 
-    names[name] = data
-
-
-@export
-def get_main_name_to_address(name: str):
-    address = main_name_to_address[name]
-    if address is None or is_expired(name):
-        return None
-    return address
-
-
-@export
-def get_address_to_main_name(address: str):
-    name = address_to_main_name[address]
-    if name is None or is_expired(name):
-        return None
-    return name
-
-
-@export
-def get_owner(name: str):
-    owner = owners[name]
-    if owner is None or is_expired(name):
-        return None
-    return owner
-
-
-@export
-def get_expiry_time(name: str):
-    return effective_expiry(name)
-
-
-@export
-def get_data(name: str):
-    return names[name]
-
-
-@export
-def is_owner(name: str, address: str):
-    return balances[address, name] == 1 and not is_expired(name)
-
-
-@export
-def renew_name(name: str):
-    assert_is_not_expired(name)
-    assert_is_owner(ctx.caller, name)
-
-    base = effective_expiry(name)
-    days = validate_lease_days(registration_period.get())
-    if base is None:
-        base = lease_base_expiries[name]
-        days = lease_period_days[name] + days
-    validate_lease_days(days, base)
-    price = mint_price.get()
-    anchor_height = request_time_anchor()
-    currency.transfer_from(amount=price, to=manager.get(), main_account=ctx.caller)
-    lease_anchor_heights[name] = anchor_height
-    lease_base_expiries[name] = base
-    lease_period_days[name] = days
 
 # Manager functions
 
@@ -293,12 +301,6 @@ def set_mint_price(price: int):
     assert_is_manager()
     assert 0 < price < 10**61, "Mint price must be positive and within the decimal range."
     mint_price.set(price)
-
-
-@export
-def set_royalty_fee_percentage(percentage: int):
-    assert_is_manager()
-    royalty_fee_percentage.set(percentage)
 
 
 @export

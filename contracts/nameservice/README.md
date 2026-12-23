@@ -1,7 +1,8 @@
 # Nameservice
 
-Renewable on-chain name registry with primary-name mapping and arbitrary record
-data.
+Renewable on-chain name registry. Wallets, explorers and bots look up its names
+with the [XSC-006 name resolution](https://github.com/xian-technology/xian-xips/tree/main/XSC006_name_resolution)
+functions and events.
 
 ## Status
 
@@ -14,20 +15,48 @@ data.
 
 ## Required Platform Service
 
-Bundle `0.3.1` requires the canonical immutable `time_checkpoints` contract,
+The contract requires the canonical immutable `time_checkpoints` contract,
 protocol version 1, and a compatible node keeper. Minting and renewal verify
 that dependency and internally capture the current positive block height
 before accepting payment. Source-only deployment does not install the keeper;
-standalone tests must explicitly drive the canonical service. This interface
-is for fresh deployments, not an in-place conversion of `0.2.0` lease state.
+standalone tests must explicitly drive the canonical service.
+
+## Functions
+
+| Function | Who | Effect |
+| --- | --- | --- |
+| `resolve(name)`, `owner_of(name)` | everyone | the owner's account |
+| `primary_name(address)` | everyone | the name an account chose to be shown with |
+| `expiry_of(name)` | everyone | when the name expires |
+| `get_records(name)` | everyone | the public records, such as `avatar` and `url` |
+| `mint_name(name)` | everyone | registers a free or expired name for the mint price |
+| `renew_name(name)` | owner | adds one registration period for the mint price |
+| `transfer(name, to)` | owner | gives the name to another account |
+| `approve(name, to)`, `revoke_approval(name, to)` | owner | allows or stops delivery to one account |
+| `transfer_from(name, to, main_account)` | everyone | delivers an approved name |
+| `set_primary_name(name)` | owner | shows the caller's account with this name |
+| `set_records(name, records)` | owner | changes the given records and keeps the others |
+
+An unknown, invalid or expired name finds nothing: the lookups return `None`.
+
+To use an NFT as the avatar of a name, set
+`{"avatar": "xsc005:<collection contract>/<token ID>"}`. The contract stores the
+text as it is. Clients check that the account behind the name owns the token
+whenever they show it, because it can be sold later.
 
 ## Notes
 
-- Names are normalized to lowercase before validation and blacklist checks.
-- Re-registering an expired name clears its previous owner's primary-name
-  association. The new owner must explicitly select it as their primary name.
+- Names have 3 to 32 letters (a-z) and digits. Every function accepts capital
+  letters and stores the name in lowercase.
+- The name of an existing contract, such as `currency` or `governance`, cannot
+  be registered.
+- A name resolves to its owner, whether or not it is the owner's primary name.
+- Records, primary names and approvals end when the name gets a new owner, and
+  do not come back with a later transfer. A renewal keeps them.
+- A name holds up to 20 records. A key has up to 64 characters (a-z, 0-9, `.`,
+  `_`, `-`), a value up to 256. Empty text removes a record.
 - Minting captures the paid registration period and waits for the shared
-  immutable successor checkpoint. `get_expiry_time` returns `null` while
+  immutable successor checkpoint. `expiry_of` returns `None` while
   pending; the owner remains valid, and the name cannot expire or be
   reassigned during that wait. No separate activation payment or transaction
   is required.
@@ -36,8 +65,8 @@ is for fresh deployments, not an in-place conversion of `0.2.0` lease state.
   service. Ordinary future-expiry renewals retain their existing extension.
   Pending renewals combine unserved paid days and use the latest captured
   request height, with constant work and no history scan.
-- Transfers keep the lease clock and paid term. An expired-name registration
-  resets its lease base, checkpoint, ownership generation, and approvals.
+- Transfers keep the lease clock and paid term. The registration of an expired
+  name starts a new lease.
 - Periods must be positive integers. Configuration, individual terms and
   accumulated pending terms are checked for representable calendar arithmetic
   before payment. The eventual checkpoint plus term must fit the VM datetime
@@ -53,13 +82,11 @@ is for fresh deployments, not an in-place conversion of `0.2.0` lease state.
   register a name or deliver an approved transfer. The prefix applies to the
   start of the caller name. Existing ownership and approval checks still apply.
 
+- An approval allows delivery to one recipient. Any permitted caller can perform
+  that delivery, but not to another recipient.
+
 ## Validation
 
 - repo-wide lint and compile checks
-- package-local smoke tests in `tests/test_nameservice.py`
-
-Approvals authorize delivery to a particular recipient. Any permitted caller can
-perform that delivery; an approval does not authorize a different recipient.
-Every transfer or new registration invalidates all prior approvals for the name,
-even when ownership later returns to the same address. Renewing an unexpired
-registration preserves approvals.
+- package-local tests in `tests/`, including the XSC-006 interface checker from
+  the sibling `xian-xips` checkout

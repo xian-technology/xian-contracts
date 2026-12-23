@@ -97,7 +97,7 @@ class TestNameservice(unittest.TestCase):
             self.nameservice.transfer(
                 name="alice123", to="B" * 64, signer=self.alice, environment=env
             )
-        self.assertEqual(self.nameservice.get_owner(name="alice123", environment=env), self.alice)
+        self.assertEqual(self.nameservice.owner_of(name="alice123", environment=env), self.alice)
 
     def test_delegated_delivery_allowlist_matches_the_contract_prefix(self):
         source = (
@@ -121,7 +121,7 @@ class TestNameservice(unittest.TestCase):
         self.nameservice.set_contract_allowlist(contracts=["con_helper"], signer=self.manager)
         prefixed.deliver(name="second123", to=recipient, account=self.alice, environment=env)
         for name in ("first123", "second123"):
-            self.assertEqual(self.nameservice.get_owner(name=name, environment=env), recipient)
+            self.assertEqual(self.nameservice.owner_of(name=name, environment=env), recipient)
 
     def test_mixed_case_hex_manager_cannot_lock_registry_authority(self):
         for account in ("B" * 64, " " + "b" * 64):
@@ -132,10 +132,8 @@ class TestNameservice(unittest.TestCase):
     def test_empty_account_is_rejected_for_name_delivery_and_manager_rotation(self):
         env = {"now": Datetime(2026, 1, 1)}
         self.mint_and_checkpoint(name="alice123", signer=self.alice, environment=env)
-        self.nameservice.set_main_name_to_caller(
-            name="alice123", signer=self.alice, environment=env
-        )
-        expiry = self.nameservice.get_expiry_time(name="alice123", environment=env)
+        self.nameservice.set_primary_name(name="alice123", signer=self.alice, environment=env)
+        expiry = self.nameservice.expiry_of(name="alice123", environment=env)
         for method, extra in (
             (self.nameservice.transfer, {}),
             (self.nameservice.approve, {}),
@@ -143,10 +141,10 @@ class TestNameservice(unittest.TestCase):
         ):
             with self.assertRaisesRegex(AssertionError, "non-empty"):
                 method(name="alice123", to="", signer=self.alice, environment=env, **extra)
-        self.assertEqual(self.nameservice.get_owner(name="alice123", environment=env), self.alice)
-        self.assertEqual(self.nameservice.get_expiry_time(name="alice123", environment=env), expiry)
+        self.assertEqual(self.nameservice.owner_of(name="alice123", environment=env), self.alice)
+        self.assertEqual(self.nameservice.expiry_of(name="alice123", environment=env), expiry)
         self.assertEqual(
-            self.nameservice.get_address_to_main_name(address=self.alice, environment=env),
+            self.nameservice.primary_name(address=self.alice, environment=env),
             "alice123",
         )
         with self.assertRaisesRegex(AssertionError, "non-empty"):
@@ -160,7 +158,7 @@ class TestNameservice(unittest.TestCase):
             name="alice123", to="con_receiver", signer=self.alice, environment=env
         )
         self.assertEqual(
-            self.nameservice.get_owner(name="alice123", environment=env), "con_receiver"
+            self.nameservice.owner_of(name="alice123", environment=env), "con_receiver"
         )
         self.nameservice.set_manager(new_manager="con_governor", signer=self.manager)
         self.nameservice.set_enabled(state=False, signer="con_governor")
@@ -168,9 +166,7 @@ class TestNameservice(unittest.TestCase):
         self.nameservice.transfer(
             name="alice123", to=long_contract, signer="con_receiver", environment=env
         )
-        self.assertEqual(
-            self.nameservice.get_owner(name="alice123", environment=env), long_contract
-        )
+        self.assertEqual(self.nameservice.owner_of(name="alice123", environment=env), long_contract)
 
     def test_mint_normalizes_case_and_sets_owner(self):
         self.mint_and_checkpoint(
@@ -180,17 +176,16 @@ class TestNameservice(unittest.TestCase):
         )
 
         self.assertEqual(
-            self.nameservice.get_owner(name="alice123", signer=self.alice),
+            self.nameservice.owner_of(name="alice123", signer=self.alice),
             self.alice,
         )
 
-    def test_blacklist_applies_after_lowercase_normalization(self):
-        with self.assertRaises(AssertionError):
-            self.mint_and_checkpoint(
-                name="Validators",
-                signer=self.alice,
-                environment={"now": Datetime(2026, 1, 1)},
-            )
+    def test_a_contract_name_cannot_be_registered(self):
+        env = {"now": Datetime(2026, 1, 1)}
+        self.client.submit("@export\ndef ping():\n    return True\n", name="governance")
+        for name in ("governance", "Governance", "currency"):
+            with self.subTest(name=name), self.assertRaisesRegex(AssertionError, "contract"):
+                self.mint_and_checkpoint(name=name, signer=self.alice, environment=env)
 
     def test_expired_name_re_registration_clears_previous_primary_mapping(self):
         first = {"now": Datetime(2026, 1, 1)}
@@ -198,17 +193,11 @@ class TestNameservice(unittest.TestCase):
         bob = "b" * 64
         self.currency.transfer(amount=100, to=bob, signer=self.manager)
         self.mint_and_checkpoint(name="alice123", signer=self.alice, environment=first)
-        self.nameservice.set_main_name_to_caller(
-            name="alice123", signer=self.alice, environment=first
-        )
+        self.nameservice.set_primary_name(name="alice123", signer=self.alice, environment=first)
         self.mint_and_checkpoint(name="alice123", signer=bob, environment=later)
-        self.assertEqual(self.nameservice.get_owner(name="alice123", environment=later), bob)
-        self.assertIsNone(
-            self.nameservice.get_main_name_to_address(name="alice123", environment=later)
-        )
-        self.assertIsNone(
-            self.nameservice.get_address_to_main_name(address=self.alice, environment=later)
-        )
+        self.assertEqual(self.nameservice.owner_of(name="alice123", environment=later), bob)
+        self.assertEqual(self.nameservice.resolve(name="alice123", environment=later), bob)
+        self.assertIsNone(self.nameservice.primary_name(address=self.alice, environment=later))
 
     def test_old_recipient_approval_does_not_revive_after_ownership_cycle(self):
         env = {"now": Datetime(2026, 1, 1)}
@@ -226,7 +215,7 @@ class TestNameservice(unittest.TestCase):
         self.nameservice.transfer_from(
             name="alice123", to=carol, main_account=self.alice, signer=bob, environment=env
         )
-        self.assertEqual(self.nameservice.get_owner(name="alice123", environment=env), carol)
+        self.assertEqual(self.nameservice.owner_of(name="alice123", environment=env), carol)
 
     def test_expired_registration_invalidates_approval_even_for_same_owner(self):
         first = {"now": Datetime(2026, 1, 1)}
