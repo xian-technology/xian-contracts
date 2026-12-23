@@ -50,11 +50,17 @@ RecordChangedEvent = LogEvent(
 
 
 @construct
-def seed():
-    manager.set(ctx.caller)
-    enabled.set(False)
+def seed(manager_account: str = None, price: int = 1, registration_open: bool = False):
+    # A genesis block deploys this as "sys", an account nobody can sign for.
+    if manager_account is None:
+        manager_account = ctx.caller
+    require_account(manager_account)
+    require_price(price)
+    assert isinstance(registration_open, bool), "registration_open must be True or False."
+    manager.set(manager_account)
+    enabled.set(registration_open)
     contracts_allowlist.set([])
-    mint_price.set(1)
+    mint_price.set(price)
     registration_period.set(365)
 
 
@@ -106,6 +112,10 @@ def require_account(account: str):
         if character not in "0123456789abcdefABCDEF":
             return
     assert False, "Hex account must be a canonical lowercase 64-hex key."
+
+
+def require_price(price: int):
+    assert 0 < price < 10**61, "Mint price must be positive and within the decimal range."
 
 
 def assert_is_manager():
@@ -299,7 +309,7 @@ def set_records(name: str, records: dict):
 @export
 def set_mint_price(price: int):
     assert_is_manager()
-    assert 0 < price < 10**61, "Mint price must be positive and within the decimal range."
+    require_price(price)
     mint_price.set(price)
 
 

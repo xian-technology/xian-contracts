@@ -21,6 +21,17 @@ that dependency and internally capture the current positive block height
 before accepting payment. Source-only deployment does not install the keeper;
 standalone tests must explicitly drive the canonical service.
 
+## Deployment
+
+| Constructor argument | Default | Meaning |
+| --- | --- | --- |
+| `manager_account` | the deployer | the account or contract that manages the registry and receives the payments |
+| `price` | `1` | the whole-token price of a registration period |
+| `registration_open` | `False` | whether names can be registered right away |
+
+A genesis block deploys contracts as `sys`, an account nobody can sign for, so
+`manager_account` is required there.
+
 ## Functions
 
 | Function | Who | Effect |
