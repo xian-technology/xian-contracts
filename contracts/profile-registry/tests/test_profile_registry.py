@@ -82,6 +82,19 @@ class TestProfileRegistry(unittest.TestCase):
             self.registry.get_profile(account="con_treasury")["account"], "con_treasury"
         )
 
+    def test_names_cannot_use_lookalike_letters_of_other_alphabets(self):
+        self.register(self.alice, "alice")
+        # Cyrillic a, Kelvin sign (lowercases to an ASCII k), fullwidth a, superscript 2.
+        for name in ("\u0430lice", "\u212aarl", "\uff41lice", "alice\u00b2"):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(AssertionError, "username must be ASCII"):
+                    self.register(self.bob, name)
+                with self.assertRaisesRegex(AssertionError, "username must be ASCII"):
+                    self.registry.update_profile(username=name, signer=self.alice)
+                with self.assertRaisesRegex(AssertionError, "channel_name must be ASCII"):
+                    self.registry.create_channel(channel_name=name, signer=self.alice)
+        self.assertEqual(self.registry.resolve_username(username="ALICE"), self.alice)
+
     def test_usernames_resolve_case_insensitively(self):
         self.register(self.alice, "Alice")
 

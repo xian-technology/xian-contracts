@@ -23,6 +23,9 @@ profile fields, and owner-managed group channels.
   oriented.
 - Usernames and channel names are canonicalized case-insensitively and cleaned
   up correctly when renamed.
+- Usernames and channel names use ASCII letters, digits, `_` and `-`, so a name
+  cannot imitate another with letters of a different alphabet. Display names
+  may use any text and prove nothing about the account.
 - Lookups accept an account or a username, so a username cannot start with
   `con_`, the prefix of contract accounts.
 - Channels are lightweight group registries. They do not store message bodies

@@ -87,6 +87,8 @@ def validate_identifier(value: str, label: str, max_length: int):
 
 def canonicalize_identifier(value: str, label: str, max_length: int):
     assert isinstance(value, str), label + " must be a string."
+    # Letters of other alphabets can look the same, such as Cyrillic and Latin "a".
+    assert value.isascii(), label + " must be ASCII."
     normalized = value.lower()
     validate_identifier(normalized, label, max_length)
     return normalized

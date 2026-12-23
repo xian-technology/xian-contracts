@@ -3,7 +3,7 @@
   "schema_version": 1,
   "name": "profile-registry",
   "display_name": "Profile Registry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Social profile and channel registry scaffold with username resolution.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-contracts"
@@ -13,7 +13,7 @@
       "name": "con_profile_registry",
       "role": "registry",
       "path": "src/con_profile_registry.py",
-      "sha256": "3bed2650f674fa21133825c2a09664c10442287fa1a3c8effda7826fc24d0c4f",
+      "sha256": "ba3c8b13c6e8be1043e2c37fcaa798493158ad484b2d07705cec09c96eea18be",
       "deploy_order": 10
     }
   ]
