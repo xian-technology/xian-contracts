@@ -14,7 +14,7 @@ controls.
 
 ## Required Platform Service
 
-Bundle `0.4.0` requires the canonical immutable `time_checkpoints` contract,
+Bundle `0.5.0` requires the canonical immutable `time_checkpoints` contract,
 protocol version 1, and its compatible node keeper. Deploying source alone does
 not provide the keeper. New principal and reward funding fail before custody
 when that service is missing, incompatible, or not ready. Financial calls
@@ -51,6 +51,11 @@ positions or migrated `0.2.0` positions.
   accept new stakes. Funding callbacks see the reserved position and reward.
   Nested deposits and reservations survive the outer transfer. A failed
   transfer rolls back all changes.
+- The pool creator may take back rewards that no position has reserved with
+  `withdraw_unreserved_rewards(pool_id)`, also after the last staker has left.
+  It lowers `total_rewards_deposited`. Open positions keep their full reserved
+  reward; new stakes need new funding. Check `available = deposited - reserved -
+  paid` before you rely on a pool staying open.
 - Principal, deposited rewards, and creator-owned fees/penalties are tracked as
   separate per-token liabilities. `get_token_liability(...)` exposes their
   totals for custody monitoring.
@@ -77,7 +82,8 @@ protected = principal_liability + reward_liability + creator_liability
 recoverable_excess = max(contract_balance - protected, 0)
 ```
 
-Reward deposits increase reward liability; reward payouts reduce it. Stakes
+Reward deposits increase reward liability; reward payouts and withdrawals of
+unreserved rewards reduce it. Stakes
 increase principal liability; unstaking removes the full principal liability
 and moves any early-withdrawal penalty into creator liability until the pool
 creator withdraws it. Unsolicited token transfers do not change liabilities and

@@ -427,6 +427,23 @@ def deposit_rewards(pool_id: str, amount: decimal):
     pools[pool_id] = pool
 
 @export
+def withdraw_unreserved_rewards(pool_id: str):
+    pool = pools[pool_id]
+    assert pool is not None, "Pool does not exist"
+    assert ctx.caller == pool["creator"], "Only pool creator can withdraw rewards"
+
+    # Every open position reserved its maximum reward, so no staker has a claim to the rest.
+    amount = available_rewards(pool)
+    assert amount > 0.0, "No unreserved rewards"
+
+    # Settle before the token can call back into staking.
+    pool["total_rewards_deposited"] = pool["total_rewards_deposited"] - amount
+    pools[pool_id] = pool
+    decrease_reward_liability(pool["reward_token"], amount)
+    pay_from_escrow(pool["reward_token"], amount, ctx.caller)
+    return amount
+
+@export
 def withdraw_creator_fees(pool_id: str):
     pool = pools[pool_id]
     assert pool is not None, "Pool does not exist"

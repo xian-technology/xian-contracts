@@ -3,7 +3,7 @@
   "schema_version": 1,
   "name": "staking",
   "display_name": "Staking",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Successor-checkpoint annualized staking; requires canonical time_checkpoints v1 and its node keeper.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-contracts"
@@ -13,7 +13,7 @@
       "name": "con_staking",
       "role": "staking",
       "path": "src/con_staking.py",
-      "sha256": "112fcd660a1d6608f5476e5fc89e52067d2db9d96d6e28f6935d0cda3c88de00",
+      "sha256": "397b7b20f92d8c392cd5985f893280b6095b146b79d9f1615af3becb25e3d1d8",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [

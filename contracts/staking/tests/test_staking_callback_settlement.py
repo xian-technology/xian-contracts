@@ -90,6 +90,8 @@ def settle(pool_id: str, action: str):
         con_staking.unstake(pool_id=pool_id)
     elif action == "activate":
         con_staking.activate_stake(pool_id=pool_id, staker=ctx.this)
+    elif action == "rewards":
+        con_staking.withdraw_unreserved_rewards(pool_id=pool_id)
     else:
         con_staking.withdraw_creator_fees(pool_id=pool_id)
 
@@ -110,6 +112,14 @@ def withdraw_with_activation_callback(pool_id: str, token: str):
     callback_action.set("activate")
     callback_armed.set(True)
     con_staking.unstake(pool_id=pool_id)
+
+@export
+def deposit_with_withdrawal_callback(pool_id: str):
+    callback_pool.set(pool_id)
+    callback_token.set("con_reward")
+    callback_action.set("rewards")
+    callback_armed.set(True)
+    deposit_rewards(pool_id)
 
 @export
 def fund_both(pool_id: str, rewards_first: bool):
@@ -354,3 +364,88 @@ def test_pool_preserves_both_credits_when_funding_transfers_notify_sender(system
     assert pool(system, first)["config"]["total_rewards_paid"] == 200
     assert pool(system, first)["config"]["total_rewards_reserved"] == 0
     assert staking.get_token_liability(token_contract="con_reward")["total"] == 0
+
+
+def reward_custody(client, pool_ids):
+    staking = contract(client, "con_staking")
+    return (
+        [pool(client, pool_id) for pool_id in pool_ids],
+        token_balance(client, "con_reward", "con_staking"),
+        token_balance(client, "con_reward", "con_actor"),
+        staking.get_token_liability(token_contract="con_reward"),
+    )
+
+
+def test_creator_takes_back_only_rewards_that_no_position_reserved(system):
+    first, second = funded_positions(system)
+    actor = contract(system, "con_actor")
+    staking = contract(system, "con_staking")
+    for pool_id in (first, first, second):
+        actor.deposit_rewards(pool_id=pool_id, environment={"now": START, "block_num": 102})
+    before = token_balance(system, "con_reward", "con_actor")
+
+    # Each position reserved 100. The first pool has 200 to spare, the second 100.
+    actor.withdraw(pool_id=first, action="rewards", token="none")
+    assert token_balance(system, "con_reward", "con_actor") == before + 200
+    assert staking.get_token_liability(token_contract="con_reward")["rewards"] == 300
+    with pytest.raises(AssertionError, match="No unreserved rewards"):
+        actor.withdraw(pool_id=first, action="rewards", token="none")
+
+    mature = {"now": MATURE, "block_num": 200}
+    actor.withdraw(pool_id=first, action="unstake", token="none", environment=mature)
+    alice = token_balance(system, "con_reward", "alice")
+    staking.unstake(pool_id=second, signer="alice", environment=mature)
+    assert token_balance(system, "con_reward", "alice") == alice + 100
+    actor.withdraw(pool_id=second, action="rewards", token="none")
+    assert token_balance(system, "con_reward", "con_staking") == 0
+    assert staking.get_token_liability(token_contract="con_reward")["total"] == 0
+
+
+def test_creator_takes_back_what_an_early_leaver_did_not_earn(system):
+    first, second = funded_positions(system)
+    actor = contract(system, "con_actor")
+    before = token_balance(system, "con_reward", "con_actor")
+    leave = {"now": START, "block_num": 102}
+
+    actor.withdraw(pool_id=first, action="unstake", token="none", environment=leave)
+    actor.withdraw(pool_id=first, action="rewards", token="none")
+
+    assert token_balance(system, "con_reward", "con_actor") == before + 100
+    assert token_balance(system, "con_reward", "con_staking") == 100
+    with pytest.raises(AssertionError, match="Insufficient reward funding"):
+        external_stake(system, first, "bob", height=103)
+    actor.deposit_rewards(pool_id=first, environment={"now": START, "block_num": 103})
+    external_stake(system, first, "bob", height=104)
+
+
+def test_unreserved_rewards_belong_to_the_pool_creator(system):
+    first, second = funded_positions(system)
+    contract(system, "con_actor").deposit_rewards(
+        pool_id=first, environment={"now": START, "block_num": 102}
+    )
+    staking = contract(system, "con_staking")
+    for signer in ("alice", "sys"):
+        with pytest.raises(AssertionError, match="Only pool creator"):
+            staking.withdraw_unreserved_rewards(pool_id=first, signer=signer)
+    with pytest.raises(AssertionError, match="Pool does not exist"):
+        staking.withdraw_unreserved_rewards(pool_id="99", signer="alice")
+
+
+def test_token_callbacks_cannot_withdraw_rewards_twice_or_during_funding(system):
+    pool_ids = funded_positions(system)
+    actor = contract(system, "con_actor")
+    actor.deposit_rewards(pool_id=pool_ids[0], environment={"now": START, "block_num": 102})
+    before = reward_custody(system, pool_ids)
+
+    with pytest.raises(AssertionError, match="No unreserved rewards"):
+        actor.withdraw(pool_id=pool_ids[0], action="rewards", token="con_reward")
+    assert reward_custody(system, pool_ids) == before
+    with pytest.raises(AssertionError, match="exact token transfer"):
+        actor.deposit_with_withdrawal_callback(
+            pool_id=pool_ids[0], environment={"now": START, "block_num": 102}
+        )
+    assert reward_custody(system, pool_ids) == before
+    contract(system, "con_reward").set_failure(enabled=True, signer="sys")
+    with pytest.raises(AssertionError, match="Configured payout failure"):
+        actor.withdraw(pool_id=pool_ids[0], action="rewards", token="none")
+    assert reward_custody(system, pool_ids) == before
