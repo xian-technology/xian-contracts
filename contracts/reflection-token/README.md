@@ -19,10 +19,8 @@ Fee-on-transfer reflection token designed to work with the Xian DEX.
 - Fees only apply when either party is marked as a fee target.
 - DEX integration requires setting the relevant pair-facing address or addresses
   as fee targets before initial liquidity deposits.
-- The DEX owner has to register the token with
-  `con_dex.set_fee_on_transfer_token(token, True)` before trading starts.
-  Otherwise SnakX buyers cannot sell: the plain swap route fails with
-  `SNAKX: K`.
+- The DEX recognizes the fee in the first deposit, so the token needs no
+  registration there.
 - Excluding pool addresses from rewards is part of the normal setup. Exclude the
   team wallet too: rewards are shared by balance, so a wallet that holds most of
   the supply otherwise receives most of the rewards.
@@ -45,9 +43,7 @@ Fee-on-transfer reflection token designed to work with the Xian DEX.
   of a fee-target address, so the wallet receives the post-fee token amount.
 - The DEX router returns actual credited and received amounts for these
   liquidity flows, which is the behavior the package tests validate.
-- Swaps should use the DEX fee-on-transfer path,
-  `swapExactTokenForTokenSupportingFeeOnTransferTokens(...)`, for both buys and
-  sells.
+- Every DEX swap handles the fee, for both buys and sells.
 - The helper contract path expects an explicit absolute deadline and uses
   wider slippage than a normal token because
   reflection fees affect the pair-facing leg. SnakX includes the fee in its
@@ -63,7 +59,7 @@ flowchart LR
   Reflection --> Recipient["Post-fee recipient amount"]
   Reflection --> Supply["Supply metadata"]
   Pairs["con_pairs fee target"] --> FeeCheck
-  Router["con_dex supporting-fee path"] --> Pairs
+  Router["con_dex router"] --> Pairs
   Helper["con_dex_helper"] --> Router
 ```
 
