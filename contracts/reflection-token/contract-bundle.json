@@ -3,7 +3,7 @@
   "schema_version": 1,
   "name": "reflection-token",
   "display_name": "Reflection Token",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Fee-on-transfer reflection token designed to work with the Xian DEX.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-contracts"
@@ -13,7 +13,7 @@
       "name": "con_reflection_token",
       "role": "token",
       "path": "src/con_reflection_token.py",
-      "sha256": "b16b2817a2817285a88edb6e250487001a6df380a94bc883abb72c5115f32e6b",
+      "sha256": "8de1b635d12029f4f629de50bd46f90fe261a215c20b62b467c4d2f9bbc67701",
       "deploy_order": 10
     }
   ]

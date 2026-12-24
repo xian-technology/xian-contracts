@@ -19,16 +19,19 @@ Fee-on-transfer reflection token designed to work with the Xian DEX.
 - Fees only apply when either party is marked as a fee target.
 - DEX integration requires setting the relevant pair-facing address or addresses
   as fee targets before initial liquidity deposits.
-- Excluding pool addresses from rewards is part of the normal setup.
-- Excluded balances are tracked explicitly so excluded pools do not distort the
-  reflection rate basis.
-- Including an excluded holder preserves its balance and the participating
-  holders' reflection rate, subject to decimal rounding.
+- Excluding pool addresses from rewards is part of the normal setup. Exclude the
+  team wallet too: rewards are shared by balance, so a wallet that holds most of
+  the supply otherwise receives most of the rewards.
+- Including an excluded holder preserves every balance. The holder gets no share
+  of rewards that were distributed while it was excluded.
 - A transfer with a nonzero reflection fee requires a remaining reward-eligible
-  balance and a representable positive reflection rate. Otherwise the entire
-  call fails, preserving balances, supply, allowances, and events. In particular,
-  the sole holder cannot deposit its entire balance into an excluded fee-target
-  pool; retain a reward-eligible balance when providing initial liquidity.
+  balance, however small. Otherwise the entire call fails, preserving balances,
+  supply, allowances, and events. In particular, the sole reward holder cannot
+  send its entire balance into an excluded fee-target pool; retain a
+  reward-eligible balance when providing initial liquidity.
+- The operator can exclude any holder from rewards and make any address a fee
+  target. Holders have to trust that account.
+- Fee burns lower the total supply. Tokens sent to the burn address do not.
 - The package tests use `con_pairs` as the fee target and
   reward-excluded pool address. Under that model, transfers into the pair are
   taxed too, so adding liquidity with the reflection token side also deposits a
@@ -58,11 +61,20 @@ flowchart LR
   Helper["con_dex_helper"] --> Router
 ```
 
-Transfers and allowances accept `decimal` amounts. Reflected arithmetic and
-balance quotients truncate to 30 fractional places. Transfers whose reflected
-debit rounds to zero fail instead of crediting tokens without a debit; the
-minimum transferable amount therefore depends on the current reflection rate.
+## Reward Accounting
 
+`reward_per_token` adds up all rewards so far, per token that earns rewards. A
+holder has earned `balance * (reward_per_token - credited_per_token[holder])`.
+
+- `balance_of` includes earned rewards. Every transfer first credits them to the
+  balances of its sender and recipient.
+- `balances` holds tokens, without the rewards still to be credited. Clients that
+  read it directly show a holder too little until its next transfer, never too
+  much. Balances of excluded addresses are always complete.
+- Rewards earn further rewards once they are credited. Any transfer credits them,
+  including one to oneself.
+- Amounts are `decimal` values with 30 fractional places. Rewards round down, so
+  the balances never add up to more than the total supply.
 
 ## Account Identifiers
 

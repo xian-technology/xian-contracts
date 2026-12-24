@@ -80,6 +80,71 @@ class TestReflectionToken(unittest.TestCase):
             self.assertEqual(self.token.balance_of(address=holder), 1000)
         self.assertEqual(self.token.balance_of(address=self.bob), 0)
 
+    def raw_balance(self, address):
+        return self.client.get_var("con_reflection_token", "balances", arguments=[address])
+
+    def launch_with_team_and_pool_excluded(self):
+        self.token.transfer(amount=50000000, to=self.dex, signer=self.operator)
+        for address in (self.dex, self.operator):
+            self.token.exclude_from_rewards(address=address, signer=self.operator)
+        self.token.set_fee_target(address=self.dex, enabled=True, signer=self.operator)
+
+    def test_a_holder_of_dust_cannot_halt_trading(self):
+        """The only reward holder sells down to dust; everyone else still trades."""
+        for bought in (1000, 1000000):
+            for dust in ("0.000000000000000000000000000001", "0.0000000000000000000000000304"):
+                with self.subTest(bought=bought, dust=dust):
+                    self.client.flush()
+                    self.setUp()
+                    self.launch_with_team_and_pool_excluded()
+                    self.token.transfer(amount=bought, to=self.alice, signer=self.dex)
+                    held = self.token.balance_of(address=self.alice)
+                    self.token.transfer(
+                        amount=held - ContractingDecimal(dust), to=self.dex, signer=self.alice
+                    )
+
+                    for amount in (1, 100, 10000, 1000000):
+                        before = self.token.balance_of(address=self.bob)
+                        self.token.transfer(amount=amount, to=self.bob, signer=self.dex)
+                        received = self.token.balance_of(address=self.bob) - before
+                        self.assertGreaterEqual(received, amount * ContractingDecimal("0.95"))
+                        self.token.transfer(amount=amount, to=self.dex, signer=self.operator)
+
+                    holders = (self.operator, self.alice, self.bob, self.dex)
+                    held = sum(self.token.balance_of(address=holder) for holder in holders)
+                    supply = self.token.get_total_supply()
+                    self.assertLessEqual(held, supply)
+                    self.assertAmountEqual(held, supply)
+
+    def test_balances_hash_holds_tokens(self):
+        """Wallets and the indexer read the hash without calling balance_of."""
+        self.launch_with_team_and_pool_excluded()
+        for _ in range(3):
+            self.token.transfer(amount=100000, to=self.alice, signer=self.dex)
+            self.token.transfer(amount=90000, to=self.dex, signer=self.alice)
+        self.token.transfer(amount=1000, to=self.bob, signer=self.alice)
+
+        for address in (self.alice, self.bob, self.dex, self.operator):
+            with self.subTest(address=address):
+                self.assertEqual(self.raw_balance(address), self.token.balance_of(address=address))
+
+    def test_rewards_follow_credited_balances(self):
+        """Rewards are shared by balance, and earn rewards once they are credited."""
+        self.launch_with_team_and_pool_excluded()
+        self.token.transfer(amount=1000, to=self.alice, signer=self.operator)
+        self.token.transfer(amount=3000, to=self.bob, signer=self.operator)
+
+        self.token.transfer(amount=400000, to=self.dex, signer=self.operator)
+        self.assertEqual(self.token.balance_of(address=self.alice), 4000)
+        self.assertEqual(self.token.balance_of(address=self.bob), 12000)
+
+        # A transfer to oneself credits the rewards of alice: 4000 against 3000.
+        self.token.transfer(amount=1, to=self.alice, signer=self.alice)
+        self.assertEqual(self.token.balance_of(address=self.alice), 4000)
+        self.token.transfer(amount=700000, to=self.dex, signer=self.operator)
+        self.assertAmountEqual(self.token.balance_of(address=self.alice), 16000)
+        self.assertAmountEqual(self.token.balance_of(address=self.bob), 21000)
+
     def test_rewards_restart_after_the_last_holder_left(self):
         """Rounding dust left without a holder must not freeze later transfers."""
         self.token.set_fee_target(address=self.dex, enabled=True, signer=self.operator)
@@ -238,7 +303,7 @@ class TestReflectionToken(unittest.TestCase):
         self.assertEqual(self.token.balance_of(address=self.dex), 0)
         self.assertEqual(self.token.get_total_supply(), INITIAL_SUPPLY)
 
-    def test_full_displayed_balance_cannot_leave_unrepresentable_reward_rate(self):
+    def test_last_reward_holder_cannot_send_its_full_balance_with_a_fee(self):
         self.token.exclude_from_rewards(address=self.dex, signer=self.operator)
         self.token.set_fee_target(address=self.dex, enabled=True, signer=self.operator)
         self.token.transfer(amount=100, to=self.dex)
@@ -283,27 +348,56 @@ class TestReflectionToken(unittest.TestCase):
         self.assertEqual(self.token.balance_of(address=self.operator), INITIAL_SUPPLY - tiny)
         self.assertEqual(self.token.get_total_supply(), INITIAL_SUPPLY)
 
-    def test_zero_reflected_debit_cannot_credit_excluded_recipient(self):
+    def test_smallest_amount_debits_what_it_credits(self):
         self.token.exclude_from_rewards(address=self.dex, signer=self.operator)
         self.token.set_fee_target(address=self.dex, enabled=True, signer=self.operator)
         self.token.transfer(amount=100, to=self.dex)
         tiny = ContractingDecimal("0.000000000000000000000000000001")
-        before = self.token.balance_of(address=self.dex)
+        pool = self.token.balance_of(address=self.dex)
+        held = self.token.balance_of(address=self.operator)
 
-        for sender in (self.alice, self.operator):
-            with self.subTest(sender=sender):
-                self.token.approve(amount=tiny, to=self.bob, signer=sender)
-                for delegated in (False, True):
-                    with self.subTest(delegated=delegated):
-                        with self.assertRaisesRegex(AssertionError, "below reflected precision"):
-                            if delegated:
-                                self.token.transfer_from(
-                                    amount=tiny, to=self.dex, main_account=sender, signer=self.bob
-                                )
-                            else:
-                                self.token.transfer(amount=tiny, to=self.dex, signer=sender)
-                        self.assertEqual(self.token.balance_of(address=self.dex), before)
-                        self.assertEqual(self.token.allowance(owner=sender, spender=self.bob), tiny)
+        self.token.transfer(amount=tiny, to=self.dex)
+        self.assertEqual(self.token.balance_of(address=self.dex), pool + tiny)
+        self.assertEqual(self.token.balance_of(address=self.operator), held - tiny)
+
+        self.token.approve(amount=tiny, to=self.bob, signer=self.alice)
+        with self.assertRaisesRegex(AssertionError, "Not enough coins to send"):
+            self.token.transfer_from(
+                amount=tiny, to=self.dex, main_account=self.alice, signer=self.bob
+            )
+        self.assertEqual(self.token.allowance(owner=self.alice, spender=self.bob), tiny)
+
+    def test_included_holder_gets_no_share_of_earlier_rewards(self):
+        self.token.transfer(amount=1000, to=self.alice, signer=self.operator)
+        self.token.transfer(amount=1000, to=self.bob, signer=self.operator)
+        self.launch_with_team_and_pool_excluded()
+        self.token.exclude_from_rewards(address=self.alice, signer=self.operator)
+        self.token.transfer(amount=10000, to=self.dex, signer=self.operator)
+        self.token.include_in_rewards(address=self.alice, signer=self.operator)
+        self.assertEqual(self.token.balance_of(address=self.alice), 1000)
+        self.assertEqual(self.token.balance_of(address=self.bob), 1300)
+
+        self.token.transfer(amount=10000, to=self.dex, signer=self.operator)
+        self.assertEqual(self.token.balance_of(address=self.alice), 1150)
+        self.assertEqual(self.token.balance_of(address=self.bob), 1450)
+
+    def test_token_and_burn_address_never_earn_rewards(self):
+        for address in ("con_reflection_token", self.burn):
+            self.assertTrue(self.token.is_excluded_from_rewards(address=address))
+            with self.assertRaisesRegex(AssertionError, "must stay excluded"):
+                self.token.include_in_rewards(address=address, signer=self.operator)
+
+    def test_reward_status_events_name_the_new_status(self):
+        for change, excluded in (("exclude_from_rewards", True), ("include_in_rewards", False)):
+            result = getattr(self.token, change)(
+                address=self.alice, signer=self.operator, return_full_output=True
+            )
+            self.assertEqual(result["events"][0]["data"]["excluded"], excluded)
+
+    def test_approval_can_be_revoked(self):
+        self.token.approve(amount=100, to=self.bob, signer=self.operator)
+        self.token.approve(amount=0, to=self.bob, signer=self.operator)
+        self.assertEqual(self.token.allowance(owner=self.operator, spender=self.bob), 0)
 
     def test_mixed_transfers_and_reward_changes_conserve_supply(self):
         holders = (self.operator, self.alice, self.bob, self.dex)

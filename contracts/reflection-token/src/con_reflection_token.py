@@ -1,18 +1,16 @@
 ZERO = decimal('0')
-ONE = decimal('1')
 BURN_RATE = decimal('0.02')
 REFLECTION_RATE = decimal('0.03')
 
 BURN_ADDRESS = "0" * 64
 MANAGED_METADATA_KEYS = ("operator", "total_supply")
 
-balances = Hash(default_value=ZERO)  # Reflected balances of reward holders
-t_balances = Hash(default_value=ZERO)  # True balances of excluded addresses
+balances = Hash(default_value=ZERO)  # Tokens, without rewards still to be credited
 metadata = Hash()
 excluded = Hash(default_value=False)
-r_total = Variable(default_value=ZERO)  # Sum of the reflected balances
-t_total = Variable(default_value=ZERO)
-excluded_t_total = Variable(default_value=ZERO)  # Supply held by excluded addresses
+reward_supply = Variable(default_value=ZERO)  # Sum of the balances that earn rewards
+reward_per_token = Variable(default_value=ZERO)  # All rewards so far, per earning token
+credited_per_token = Hash(default_value=ZERO)  # reward_per_token at the last credit
 approvals = Hash(default_value=ZERO)
 operator = Variable()
 fee_targets = Hash(default_value=False)
@@ -85,33 +83,28 @@ def get_allowance_value(owner: str, spender: str):
     return to_decimal(approvals[owner, spender])
 
 
-def sync_total_supply_metadata():
-    metadata["total_supply"] = to_decimal(t_total.get())
-
-
-def get_rate():
-    """Reflected units per token, over the holders that receive rewards."""
-    reflected_total = to_decimal(r_total.get())
-    reward_supply = to_decimal(t_total.get()) - to_decimal(excluded_t_total.get())
-    if reflected_total <= ZERO or reward_supply <= ZERO:
-        return ONE
-    return reflected_total / reward_supply
-
-
-def adjust_balance(address: str, token_amount, rate):
-    """Add a signed token amount to an address, in the units it is kept in."""
+def earned_rewards(address: str):
+    """Rewards of an address that its balance does not contain yet."""
     if excluded[address]:
-        balance = to_decimal(t_balances[address]) + token_amount
-        assert balance >= ZERO, 'Not enough coins to send!'
-        t_balances[address] = balance
-        excluded_t_total.set(to_decimal(excluded_t_total.get()) + token_amount)
-        return
+        return ZERO
+    return balances[address] * (reward_per_token.get() - credited_per_token[address])
 
-    reflected_amount = token_amount * rate
-    balance = to_decimal(balances[address]) + reflected_amount
+
+def change_balance(address: str, amount):
+    """Credit the earned rewards of an address and add a signed token amount."""
+    change = earned_rewards(address) + amount
+    balance = balances[address] + change
     assert balance >= ZERO, 'Not enough coins to send!'
     balances[address] = balance
-    r_total.set(to_decimal(r_total.get()) + reflected_amount)
+    if not excluded[address]:
+        credited_per_token[address] = reward_per_token.get()
+        reward_supply.set(reward_supply.get() + change)
+
+
+def share_reward(amount):
+    earning_supply = reward_supply.get()
+    assert earning_supply > ZERO, 'Reflection fee requires a reward-eligible balance!'
+    reward_per_token.set(reward_per_token.get() + amount / earning_supply)
 
 
 def move_tokens(sender: str, recipient: str, amount, charge_fees: bool):
@@ -120,10 +113,7 @@ def move_tokens(sender: str, recipient: str, amount, charge_fees: bool):
     require_address("sender", sender)
     require_address("recipient", recipient)
 
-    rate = get_rate()
-    assert amount_value * rate > ZERO, 'Transfer amount below reflected precision!'
-
-    adjust_balance(sender, -amount_value, rate)
+    change_balance(sender, -amount_value)
 
     burn_amount = ZERO
     reflection_amount = ZERO
@@ -134,18 +124,13 @@ def move_tokens(sender: str, recipient: str, amount, charge_fees: bool):
         reflection_amount = amount_value * REFLECTION_RATE
         transfer_amount = amount_value - burn_amount - reflection_amount
 
-    adjust_balance(recipient, transfer_amount, rate)
+    change_balance(recipient, transfer_amount)
 
     if charge_fees:
-        # Burned tokens leave the supply; reflected ones stay in it unassigned,
-        # which lowers the rate and so raises every reward holder's balance.
-        t_balances[BURN_ADDRESS] = to_decimal(t_balances[BURN_ADDRESS]) + burn_amount
-        t_total.set(to_decimal(t_total.get()) - burn_amount)
+        balances[BURN_ADDRESS] += burn_amount
+        metadata["total_supply"] -= burn_amount
         if reflection_amount > ZERO:
-            assert (
-                to_decimal(r_total.get()) > ZERO and get_rate() > ZERO
-            ), 'Reflection fee requires a reward-eligible balance!'
-        sync_total_supply_metadata()
+            share_reward(reflection_amount)
 
     TransferEvent(
         {
@@ -173,16 +158,11 @@ def require_canonical_hex_account(account: str):
 @construct
 def seed():
     initial_supply = decimal('100000000')
-    r_total.set(initial_supply)
-    t_total.set(initial_supply)
-    excluded_t_total.set(ZERO)
-    balances[ctx.caller] = initial_supply
+    change_balance(ctx.caller, initial_supply)
     operator.set(ctx.caller)
 
     excluded[ctx.this] = True
     excluded[BURN_ADDRESS] = True
-    t_balances[ctx.this] = ZERO
-    t_balances[BURN_ADDRESS] = ZERO
 
     metadata['token_name'] = "REFLECT TOKEN"
     metadata['token_symbol'] = "RFT"
@@ -190,7 +170,7 @@ def seed():
     metadata['token_logo_svg'] = ""
     metadata['token_website'] = ""
     metadata['operator'] = ctx.caller
-    sync_total_supply_metadata()
+    metadata['total_supply'] = initial_supply
 
     assert BURN_RATE >= ZERO and REFLECTION_RATE >= ZERO, 'Invalid fee rates'
     assert (
@@ -272,14 +252,7 @@ def transfer_from(amount: decimal, to: str, main_account: str):
 
 @export
 def balance_of(address: str):
-    if excluded[address]:
-        return to_decimal(t_balances[address])
-
-    reflected_balance = to_decimal(balances[address])
-    if reflected_balance == ZERO:
-        return ZERO
-
-    return reflected_balance / get_rate()
+    return balances[address] + earned_rewards(address)
 
 
 @export
@@ -291,7 +264,7 @@ def allowance(owner: str, spender: str):
 
 @export
 def get_total_supply():
-    return to_decimal(t_total.get())
+    return metadata["total_supply"]
 
 
 @export
@@ -310,12 +283,10 @@ def exclude_from_rewards(address: str):
     require_address("address", address)
     assert not excluded[address], 'Address already excluded!'
 
-    token_amount = balance_of(address)
-    r_total.set(to_decimal(r_total.get()) - to_decimal(balances[address]))
-    excluded_t_total.set(to_decimal(excluded_t_total.get()) + token_amount)
+    change_balance(address, ZERO)
+    token_amount = balances[address]
+    reward_supply.set(reward_supply.get() - token_amount)
     excluded[address] = True
-    balances[address] = ZERO
-    t_balances[address] = token_amount
 
     RewardStatusChangedEvent(
         {
@@ -334,14 +305,10 @@ def include_in_rewards(address: str):
     assert address != ctx.this, 'Contract balance must stay excluded!'
     assert address != BURN_ADDRESS, 'Burn address must stay excluded!'
 
-    # Join at the reward holders' rate, before changing its basis.
-    token_amount = to_decimal(t_balances[address])
-    reflected_balance = token_amount * get_rate()
-    r_total.set(to_decimal(r_total.get()) + reflected_balance)
-    excluded_t_total.set(to_decimal(excluded_t_total.get()) - token_amount)
+    token_amount = balances[address]
+    credited_per_token[address] = reward_per_token.get()  # No share of earlier rewards
+    reward_supply.set(reward_supply.get() + token_amount)
     excluded[address] = False
-    t_balances[address] = ZERO
-    balances[address] = reflected_balance
 
     RewardStatusChangedEvent(
         {
