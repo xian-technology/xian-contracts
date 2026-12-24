@@ -19,6 +19,10 @@ Fee-on-transfer reflection token designed to work with the Xian DEX.
 - Fees only apply when either party is marked as a fee target.
 - DEX integration requires setting the relevant pair-facing address or addresses
   as fee targets before initial liquidity deposits.
+- The DEX owner has to register the token with
+  `con_dex.set_fee_on_transfer_token(token, True)` before trading starts.
+  Otherwise SnakX buyers cannot sell: the plain swap route fails with
+  `SNAKX: K`.
 - Excluding pool addresses from rewards is part of the normal setup. Exclude the
   team wallet too: rewards are shared by balance, so a wallet that holds most of
   the supply otherwise receives most of the rewards.
@@ -35,7 +39,8 @@ Fee-on-transfer reflection token designed to work with the Xian DEX.
 - The package tests use `con_pairs` as the fee target and
   reward-excluded pool address. Under that model, transfers into the pair are
   taxed too, so adding liquidity with the reflection token side also deposits a
-  post-fee amount into the pool.
+  post-fee amount into the pool. The router then takes only the matching amount
+  of the other token, except in the first deposit.
 - Removing liquidity from that same pair also transfers the reflection token out
   of a fee-target address, so the wallet receives the post-fee token amount.
 - The DEX router returns actual credited and received amounts for these
@@ -45,7 +50,8 @@ Fee-on-transfer reflection token designed to work with the Xian DEX.
   sells.
 - The helper contract path expects an explicit absolute deadline and uses
   wider slippage than a normal token because
-  reflection fees affect the pair-facing leg.
+  reflection fees affect the pair-facing leg. SnakX includes the fee in its
+  quotes, so the normal slippage setting is enough there.
 - `operator` and `total_supply` are treated as managed metadata fields. Supply
   metadata stays in sync with fee burns, and metadata authority can be rotated
   with `change_operator(...)`.
