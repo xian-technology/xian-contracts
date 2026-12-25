@@ -83,6 +83,11 @@ whenever they show it, because it can be sold later.
   before payment. The eventual checkpoint plus term must fit the VM datetime
   calendar (years 1–9999); these checks do not expand that calendar or turn an
   overflow into an available or silently nonexpiring name.
+- The manager hands the role over in two steps. `set_manager(new_manager)` names
+  the successor, who takes over with `accept_manager_role()`. Until then the
+  current manager keeps the role and the payments, and can name someone else or
+  stop with `cancel_manager_handover()`. `get_pending_manager()` returns the
+  named successor. This is how the DEX and the foundation change owners too.
 - The manager controls pricing, registration period, contract allowlist, and
   whether the registry is enabled. Mint and renewal pricing uses a positive
   whole-token amount within the VM's decimal range.

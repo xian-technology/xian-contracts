@@ -161,6 +161,7 @@ class TestNameservice(unittest.TestCase):
             self.nameservice.owner_of(name="alice123", environment=env), "con_receiver"
         )
         self.nameservice.set_manager(new_manager="con_governor", signer=self.manager)
+        self.nameservice.accept_manager_role(signer="con_governor")
         self.nameservice.set_enabled(state=False, signer="con_governor")
         long_contract = "con_" + "B" * 60
         self.nameservice.transfer(

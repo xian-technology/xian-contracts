@@ -10,6 +10,7 @@ MAX_RECORD_VALUE_LENGTH = 256
 RECORD_KEY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789._-"
 
 manager = Variable()
+pending_manager = Variable()
 mint_price = Variable()
 registration_period = Variable()
 contracts_allowlist = Variable()
@@ -315,9 +316,34 @@ def set_mint_price(price: int):
 
 @export
 def set_manager(new_manager: str):
+    """Name a successor, who takes over with accept_manager_role."""
     assert_is_manager()
     require_account(new_manager)
+    assert new_manager != ctx.caller, "This account is already the manager."
+    pending_manager.set(new_manager)
+    return new_manager
+
+
+@export
+def get_pending_manager():
+    return pending_manager.get()
+
+
+@export
+def cancel_manager_handover():
+    assert_is_manager()
+    pending_manager.set(None)
+
+
+# The successor has to accept, so a mistyped account cannot end up as the manager.
+@export
+def accept_manager_role():
+    new_manager = pending_manager.get()
+    assert new_manager is not None, "No manager handover is pending."
+    assert ctx.caller == new_manager, "Only the pending manager can accept."
     manager.set(new_manager)
+    pending_manager.set(None)
+    return new_manager
 
 
 @export

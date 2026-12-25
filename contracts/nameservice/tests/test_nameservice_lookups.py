@@ -271,12 +271,16 @@ def test_a_disabled_registry_sells_no_names(ns):
 
 
 def test_registration_and_renewal_pay_the_current_manager(client, ns):
-    ns.set_manager(new_manager="treasury", signer="sys")
-    ns.set_mint_price(price=5, signer="treasury")
+    ns.set_mint_price(price=5, signer="sys")
     later = ACTIVE | {"block_num": 102}
-    ns.mint_name(name="bobby", signer="bob", environment=later)
-    ns.renew_name(name="alice", signer="alice", environment=later)
     money = client.get_contract_proxy("currency")
+    before = money.balance_of(address="sys")
+    ns.set_manager(new_manager="treasury", signer="sys")
+    ns.mint_name(name="bobby", signer="bob", environment=later)
+    assert money.balance_of(address="sys") == before + 5
+    ns.accept_manager_role(signer="treasury")
+    ns.mint_name(name="bobby2", signer="bob", environment=later)
+    ns.renew_name(name="alice", signer="alice", environment=later)
     assert money.balance_of(address="treasury") == 10
 
 

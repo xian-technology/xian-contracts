@@ -16,6 +16,8 @@ ROOT = (
 SOURCE = (ROOT / "src" / "con_nameservice.py").read_text()
 MANAGER = "a" * 64
 DEPLOYER = "b" * 64
+SUCCESSOR = "c" * 64
+STRANGER = "d" * 64
 
 
 @pytest.fixture
@@ -68,3 +70,67 @@ def test_a_given_manager_controls_the_registry_and_the_deployer_does_not(deploy)
 def test_a_setup_the_registry_could_not_run_with_is_refused(deploy, constructor_args, message):
     with pytest.raises(AssertionError, match=message):
         deploy(**constructor_args)
+
+
+def manages(registry, account):
+    """Whether this account can use a manager function."""
+    try:
+        registry.set_mint_price(price=7, signer=account)
+    except AssertionError as error:
+        assert "not the manager" in str(error)
+        return False
+    return True
+
+
+def test_the_manager_hands_over_once_the_successor_accepts(deploy):
+    registry = deploy(manager_account=MANAGER)
+    assert registry.set_manager(new_manager=SUCCESSOR, signer=MANAGER) == SUCCESSOR
+    assert registry.get_pending_manager() == SUCCESSOR
+    assert registry.manager.get() == MANAGER
+    assert manages(registry, MANAGER) and not manages(registry, SUCCESSOR)
+
+    assert registry.accept_manager_role(signer=SUCCESSOR) == SUCCESSOR
+
+    assert registry.get_pending_manager() is None
+    assert registry.manager.get() == SUCCESSOR
+    assert manages(registry, SUCCESSOR) and not manages(registry, MANAGER)
+    with pytest.raises(AssertionError, match="No manager handover"):
+        registry.accept_manager_role(signer=SUCCESSOR)
+
+
+def test_only_the_manager_starts_or_cancels_and_only_the_successor_accepts(deploy):
+    registry = deploy(manager_account=MANAGER)
+    with pytest.raises(AssertionError, match="not the manager"):
+        registry.set_manager(new_manager=STRANGER, signer=STRANGER)
+    with pytest.raises(AssertionError, match="No manager handover"):
+        registry.accept_manager_role(signer=STRANGER)
+    registry.set_manager(new_manager=SUCCESSOR, signer=MANAGER)
+    for account in (STRANGER, MANAGER):
+        with pytest.raises(AssertionError, match="Only the pending manager"):
+            registry.accept_manager_role(signer=account)
+    for account in (STRANGER, SUCCESSOR):
+        with pytest.raises(AssertionError, match="not the manager"):
+            registry.cancel_manager_handover(signer=account)
+    assert registry.get_pending_manager() == SUCCESSOR
+    assert registry.manager.get() == MANAGER
+
+
+def test_the_manager_can_cancel_or_replace_a_handover(deploy):
+    registry = deploy(manager_account=MANAGER)
+    registry.set_manager(new_manager=STRANGER, signer=MANAGER)
+    registry.set_manager(new_manager=SUCCESSOR, signer=MANAGER)
+    with pytest.raises(AssertionError, match="Only the pending manager"):
+        registry.accept_manager_role(signer=STRANGER)
+    registry.cancel_manager_handover(signer=MANAGER)
+    assert registry.get_pending_manager() is None
+    with pytest.raises(AssertionError, match="No manager handover"):
+        registry.accept_manager_role(signer=SUCCESSOR)
+    assert manages(registry, MANAGER)
+
+
+@pytest.mark.parametrize("account", ["", "C" * 64, " " + "c" * 64, MANAGER])
+def test_a_successor_that_could_not_take_over_is_refused(deploy, account):
+    registry = deploy(manager_account=MANAGER)
+    with pytest.raises(AssertionError):
+        registry.set_manager(new_manager=account, signer=MANAGER)
+    assert registry.get_pending_manager() is None
