@@ -1,9 +1,9 @@
-# Tests
+# Reflection Token Tests
 
-This package has package-local automated coverage in
-`tests/test_reflection_token.py`.
+`test_reflection_token.py` tests the token on its own, and
+`test_reflection_with_dex.py` tests it on the DEX.
 
-Current coverage includes:
+They cover:
 
 - exclusion preserving balances
 - excluded DEX pool accounting under fee-bearing transfers

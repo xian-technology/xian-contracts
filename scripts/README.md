@@ -1,8 +1,10 @@
 # Scripts
 
+## Purpose
+
 This folder contains repo-local maintenance helpers for `xian-contracts`.
 
-## Files
+## Contents
 
 - `validate_contracts.py`: verifies package layout and runs lint/compile checks
   across all contract source files

@@ -1,5 +1,7 @@
 # Contracts
 
+## Purpose
+
 This folder contains the curated contract packages in `xian-contracts`.
 
 ## Layout
@@ -53,7 +55,7 @@ paths, source hashes, and deterministic deploy order. See
 ## Product ownership
 
 - The XSC-0005 checker, reference collection, tests and PixelSnek marketplace
-  live together in [xian-nft](../../xian-nft). Import its bundle directly.
+  live together in [xian-nft](https://github.com/xian-technology/xian-nft). Import its bundle directly.
 - The canonical DEX (`con_pairs`, `con_dex`, `con_dex_helper`, the LP token
   contract, tests, and web frontend) lives in the sibling `xian-dex`
   repository. Cross-contract fixtures should consume the hash-pinned

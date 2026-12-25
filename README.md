@@ -1,34 +1,70 @@
 # xian-contracts
 
-`xian-contracts` is the reusable contract library for Xian. It collects reusable
-contracts, reference contract systems, and contract standards in one place
-with consistent structure, package-level documentation, and a lightweight
-validation surface.
+[![CI](https://github.com/xian-technology/xian-contracts/actions/workflows/validate.yml/badge.svg)](https://github.com/xian-technology/xian-contracts/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This repo curates contract *packages*. Platform-level execution semantics
-(metering, storage encoding, runtime helpers) live in
-[`xian-contracting`](../xian-contracting). Network-level packaging, system
-contract bundles, and templates live in
-[`xian-configs`](../xian-configs). Product and example contract sources live in
-their owning repos: the canonical DEX contracts live in
-[`xian-dex`](../xian-dex), and only DEX-adjacent adapters and examples are
-curated here.
+`xian-contracts` is the library of reusable smart contracts for Xian: a name service,
+staking, payment streams, lotteries, a token checker and more. Each contract comes with
+its own documentation, tests and a manifest with pinned hashes.
 
-## Curation Shape
+Use it to deploy a proven contract, or as a starting point for your own. To learn how to
+write one, read the [contract guide](https://docs.xian.technology/smart-contracts/). To
+browse contracts in the browser, use
+[Xian Hub](https://github.com/xian-technology/xian-hub-web), which imports the packages
+from here.
+
+## Packages
+
+| Package | Status | Purpose |
+| --- | --- | --- |
+| [`nameservice`](contracts/nameservice/README.md) | curated | registry of names with renewal, public records and XSC-006 lookups |
+| [`staking`](contracts/staking/README.md) | curated | staking pools with funded annual rewards; the contract tracks what it owes, and only the excess can be recovered |
+| [`xsc001`](contracts/xsc001/README.md) | curated | checks whether a contract follows the token standard |
+| [`profile-registry`](contracts/profile-registry/README.md) | candidate | social profiles and channels, found by username |
+| [`scheduled-actions`](contracts/scheduled-actions/README.md) | candidate | runs calls to allowed contracts later, with cancellation |
+| [`stream-payments`](contracts/stream-payments/README.md) | candidate | token streams paid in advance, with claims, shortening, forfeit and optional XSC-002 relays |
+| [`reflection-token`](contracts/reflection-token/README.md) | candidate | token that pays its holders on every transfer, made to work with the Xian DEX |
+| [`lottery`](contracts/lottery/README.md) | experimental | lottery funded by its creator, with commit and reveal by two parties |
+| [`lottery-entropy`](contracts/lottery-entropy/README.md) | experimental | the shared randomness and draw check for lotteries |
+| [`turn-based-games`](contracts/turn-based-games/README.md) | experimental | registry of matches whose moves are stored off chain |
+| [`weighted-lottery`](contracts/weighted-lottery/README.md) | experimental | lottery with tickets and a configurable price |
+
+- **curated**: documented and validated as a strong starting point
+- **candidate**: useful and documented; needs deeper hardening or broader tests
+- **experimental**: exploratory or limited on purpose. Do not use it in production.
+
+## Overview
 
 ```mermaid
 flowchart LR
   Package["Contract package"] --> Source["src contract source"]
-  Package --> Tests["Package-local tests"]
+  Package --> Tests["Package tests"]
   Package --> Readme["Package README"]
-  Package --> Status["Maturity status"]
+  Package --> Manifest["contract-bundle.json"]
   Runtime["xian-contracting"] --> Package
-  NetworkPackaging["xian-configs system bundles"] -. consumes canonical assets .-> Package
-  ProductRepos["product and SDK example repos"] -. reuse packages .-> Package
-  DEX["xian-dex"] -. owns canonical DEX .-> ProductRepos
+  Manifest --> Hub["Xian Hub"]
+  Manifest --> Network["xian-configs genesis bundles"]
 ```
 
+Contracts that belong to a product live in the product's repo:
+
+| Looking for | Repo |
+| --- | --- |
+| the DEX | [`xian-dex`](https://github.com/xian-technology/xian-dex) |
+| NFTs and XSC-0005 | [`xian-nft`](https://github.com/xian-technology/xian-nft/tree/main/contracts) |
+| DAOs | [`xian-dao`](https://github.com/xian-technology/xian-dao) |
+| the stable token | [`xian-stable-protocol`](https://github.com/xian-technology/xian-stable-protocol) |
+| system contracts and genesis bundles | [`xian-configs`](https://github.com/xian-technology/xian-configs) |
+| how contracts execute, metering and storage | [`xian-contracting`](https://github.com/xian-technology/xian-contracting) |
+
 ## Quick Start
+
+You need Python 3.14, [`uv`](https://docs.astral.sh/uv/), and sibling checkouts of
+[`xian-contracting`](https://github.com/xian-technology/xian-contracting),
+[`xian-linter`](https://github.com/xian-technology/xian-linter),
+[`xian-configs`](https://github.com/xian-technology/xian-configs),
+[`xian-py`](https://github.com/xian-technology/xian-py) and
+[`xian-xips`](https://github.com/xian-technology/xian-xips), which the tests use.
 
 ```bash
 uv sync --group dev
@@ -36,57 +72,47 @@ uv run python scripts/validate_contracts.py
 uv run pytest
 ```
 
-The package validator compiles the authored sources for `xian_vm_v2` and validates their artifacts. Package tests execute that profile with the native VM.
-The stream relay tests sign with the sibling `xian-py` SDK and exercise the
-`currency` contract from `xian-configs` under strict account policy.
-The staking and nameservice tests also load the canonical successor checkpoint
-service from the sibling `xian-configs` checkout and explicitly exercise its
-reserved node keeper. Their bundles declare that platform dependency.
-The nameservice tests run the XSC-006 interface checker from the sibling
-`xian-xips` checkout.
+The validator compiles every source for `xian_vm_v2` and checks the results. The tests run
+the contracts in the native VM, with disposable storage that never touches a node's data
+on your computer.
 
-The repository's `conftest.py` directs default contract clients to disposable
-test storage before collection; tests do not use the host node's state directory.
+## Using a Package
+
+Each `contract-bundle.json` lists the contract names, sources, hashes and deployment
+order. Validate it, then submit the source with
+[`xian-cli`](https://github.com/xian-technology/xian-cli) or an SDK:
+
+```bash
+uv run --project ../xian-cli xian contract bundle validate contracts/nameservice/contract-bundle.json
+```
+
+Xian Hub imports a package as an immutable snapshot, not by hand:
+
+```bash
+uv run --project ../xian-hub-web \
+  python -m contracting_hub.services.contract_imports \
+  ../xian-contracts/contracts/nameservice/contract-bundle.json \
+  --package-kind standalone
+```
 
 ## Principles
 
-- **Discoverability with structure.** Every contract package has its own
-  folder, its own `README.md`, a package-local `contract-bundle.json`, and a
-  clear maturity marker.
-- **Maturity matters.** Curated, candidate, and experimental contracts are
-  labeled honestly — experimental contracts are not presented as
-  production-ready.
-- **Curation, not platform.** Platform / runtime semantics belong in
-  `xian-contracting`. This repo curates contract packages on top of that
-  surface.
-- **Network packaging is elsewhere.** When a contract becomes part of a
-  canonical network, the manifest or source snapshot belongs in `xian-configs`.
-  Product and example workflows belong in their owning repos.
-
-## Package Status
-
-| Package                              | Status       | Purpose                                                                                              |
-| ------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------- |
-| `contracts/nameservice`              | curated      | Manager-governed name registry with renewal, public records and XSC-006 lookups                      |
-| `contracts/staking`                  | curated      | Annualized multi-pool staking with funded rewards, custody liabilities, and excess-only recovery      |
-| `contracts/xsc001`                   | curated      | Token interface checker contract                                                                     |
-| `contracts/profile-registry`         | candidate    | Social profile and channel registry scaffold with username resolution                                |
-| `contracts/scheduled-actions`        | candidate    | Allowlisted delayed-call scheduler with cancellation and execution controls                          |
-| `contracts/stream-payments`          | candidate    | Standalone escrowed token-stream contract with upfront funding, claims, shortening, forfeit, and optional XSC-002 relays |
-| `contracts/reflection-token`         | candidate    | Reflection token designed to integrate with the Xian DEX                                             |
-| `contracts/lottery`                  | experimental | Creator-funded lottery with two-party commit and reveal                                              |
-| `contracts/lottery-entropy`          | experimental | Shared two-party entropy commitments and draw verification                                          |
-| `contracts/turn-based-games`         | experimental | Generic match registry for turn-based games with off-chain move / state refs                         |
-| `contracts/weighted-lottery`         | experimental | Ticket-weighted lottery example with configurable token pricing                                      |
+- **Every package has the same shape.** Its own folder, README, `contract-bundle.json`,
+  tests and maturity level.
+- **Maturity is stated honestly.** Experimental contracts are not presented as ready for
+  production.
+- **One owner per contract.** A contract that belongs to a product stays in the product's
+  repo. DEX contracts belong in `xian-dex`; only standalone adapters for it belong here.
+- **Contracts, not platform.** Execution rules belong in `xian-contracting`.
+- **Network packaging is elsewhere.** When a contract becomes part of a network, its
+  manifest or source snapshot belongs in `xian-configs`.
 
 ## Key Directories
 
-- `contracts/` — curated contract packages, one package per folder. Each
-  package owns its own `README.md`, `contract-bundle.json`, contract source(s),
-  and tests.
-- `scripts/` — validation and maintenance helpers (e.g.
-  `validate_contracts.py`).
-- `docs/` — repo-local architecture, backlog, and shielded-stack notes.
+- `contracts/` — one folder per package, with source, tests, README and manifest
+- `scripts/` — `validate_contracts.py`
+- `tests/` — checks across packages, such as ownership and storage isolation
+- `docs/` — architecture, manifest standard, backlog and shielded-pool notes
 
 ## Validation
 
@@ -96,38 +122,28 @@ uv run python scripts/validate_contracts.py
 uv run pytest
 ```
 
-If you change a contract's runtime expectations or add a package, update
-the package-level `README.md`, `contract-bundle.json`, and the table above in
-the same change.
+What the tests take from other repos:
 
-## Xian Hub Imports
+- the stream relay tests sign with `xian-py` and use the `currency` contract from
+  `xian-configs` under the strict account policy
+- the staking and nameservice tests load the `time_checkpoints` service from
+  `xian-configs` and act as its reserved node keeper; their bundles declare that
+  dependency
+- the nameservice tests run the XSC-006 checker from `xian-xips`
 
-`xian-contracts` is the source of truth for reusable standalone contract
-packages. Xian Hub imports immutable snapshots from package-local
-`contract-bundle.json` files instead of treating manual hub entries as
-canonical source.
-
-```bash
-uv run python scripts/validate_contracts.py
-
-uv run --project ../xian-hub-web \
-  python -m contracting_hub.services.contract_imports \
-  ../xian-contracts/contracts/nameservice/contract-bundle.json \
-  --package-kind standalone
-```
-
-Each contract name has one owning package. Product-owned systems stay in
-their product repos. The [XSC-0005 checker and reference collection](../xian-nft/contracts)
-ship together in the [Xian NFT bundle](../xian-nft/contract-bundle.json). For example, DEX contracts
-belong in `xian-dex`; only DEX-adjacent standalone adapters belong here.
+When you add a package or change what a contract expects from the runtime, update its
+README, its `contract-bundle.json` and the table above in the same change.
 
 ## Related Docs
 
-- [AGENTS.md](AGENTS.md) — repo-specific guidance for AI agents and contributors
-- [CONTRIBUTING.md](CONTRIBUTING.md) — package contribution rules
-- [contracts/README.md](contracts/README.md) — contract package index
-- [docs/README.md](docs/README.md) — index of internal docs
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — major components and dependency direction
+- [AGENTS.md](AGENTS.md) — guidance for AI agents and contributors
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to add a package
+- [contracts/README.md](contracts/README.md) — package layout and ownership
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components and dependency direction
+- [docs/MANIFESTS.md](docs/MANIFESTS.md) — the package manifest standard
 - [docs/BACKLOG.md](docs/BACKLOG.md) — open work and follow-ups
-- [docs/MANIFESTS.md](docs/MANIFESTS.md) — package manifest standard for hub imports
 - [docs/SHIELDED_STACK.md](docs/SHIELDED_STACK.md) — native pool and historical replay
+
+## License
+
+MIT, see [LICENSE](LICENSE).

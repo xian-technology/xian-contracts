@@ -1,9 +1,5 @@
 # Profile Registry
 
-Hex public-key operators must use lowercase spelling without surrounding whitespace, at deployment
-and when transferring operator authority. Named contract accounts retain their
-exact spelling. Username resolution remains case-insensitive.
-
 Social profile and channel registry scaffold with username resolution, mutable
 profile fields, and owner-managed group channels.
 
@@ -26,6 +22,9 @@ profile fields, and owner-managed group channels.
 - Usernames and channel names use ASCII letters, digits, `_` and `-`, so a name
   cannot imitate another with letters of a different alphabet. Display names
   may use any text and prove nothing about the account.
+- Hex public-key operators use lowercase spelling without surrounding whitespace, at
+  deployment and when operator authority moves. Named contract accounts keep their
+  exact spelling. Usernames stay case-insensitive.
 - Lookups accept an account or a username, so a username cannot start with
   `con_`, the prefix of contract accounts.
 - Channels are lightweight group registries. They do not store message bodies
