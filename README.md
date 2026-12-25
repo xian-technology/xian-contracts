@@ -130,6 +130,8 @@ What the tests take from other repos:
   `xian-configs` and act as its reserved node keeper; their bundles declare that
   dependency
 - the nameservice tests run the XSC-006 checker from `xian-xips`
+- the DEX tests of the reflection token run on the contracts from `xian-dex`, and are
+  skipped when that checkout is missing
 
 When you add a package or change what a contract expects from the runtime, update its
 README, its `contract-bundle.json` and the table above in the same change.

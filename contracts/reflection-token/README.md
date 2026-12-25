@@ -76,7 +76,7 @@ holder has earned `balance * (reward_per_token - credited_per_token[holder])`.
 - Rewards earn further rewards once they are credited. Any transfer credits them,
   including one to oneself.
 - Amounts are `decimal` values with 30 fractional places. Rewards round down, so
-  the balances never add up to more than the total supply.
+  the balances outside the burn address never add up to more than the total supply.
 
 ## Account Identifiers
 
