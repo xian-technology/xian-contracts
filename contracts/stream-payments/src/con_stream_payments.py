@@ -394,8 +394,7 @@ def balance_stream(stream_id: str):
     return amount
 
 
-@export
-def change_close_time(stream_id: str, new_close_time: str):
+def move_close_time(stream_id: str, requested_close):
     require_active_stream(stream_id)
     assert ctx.caller == streams[stream_id, SENDER_KEY], (
         "Only sender can change the close time of a stream."
@@ -403,7 +402,7 @@ def change_close_time(stream_id: str, new_close_time: str):
 
     previous_close, effective_close, refund = shorten_stream_internal(
         stream_id,
-        parse_time(new_close_time),
+        requested_close,
     )
 
     StreamCloseChangedEvent(
@@ -418,6 +417,11 @@ def change_close_time(stream_id: str, new_close_time: str):
     )
 
     return str(effective_close)
+
+
+@export
+def change_close_time(stream_id: str, new_close_time: str):
+    return move_close_time(stream_id, parse_time(new_close_time))
 
 
 @export
@@ -448,9 +452,8 @@ def finalize_stream(stream_id: str):
 
 @export
 def close_balance_finalize(stream_id: str):
-    closes = streams[stream_id, CLOSE_KEY]
-    requested_close = min(now, closes) if closes is not None else now
-    change_close_time(stream_id=stream_id, new_close_time=str(requested_close))
+    require_active_stream(stream_id)
+    move_close_time(stream_id, min(now, streams[stream_id, CLOSE_KEY]))
     balance_finalize(stream_id=stream_id)
 
 

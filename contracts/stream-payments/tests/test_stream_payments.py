@@ -203,6 +203,23 @@ class TestStreamPayments(unittest.TestCase):
         self.assertEqual(self.token.balance_of(address=self.bob), 20)
         self.assertEqual(self.token.balance_of(address="con_stream_payments"), 0)
 
+    def test_sender_closes_a_running_stream_between_two_seconds(self):
+        stream_id = self.create_stream(
+            begins=ts(2026, 1, 1, 0, 0, 0), closes=ts(2026, 1, 1, 0, 0, 10), rate=2
+        )
+        balance = self.token.balance_of(address=self.alice)
+
+        # Blocks have times with microseconds.
+        self.streams.close_balance_finalize(
+            stream_id=stream_id,
+            signer=self.alice,
+            environment={"now": Datetime(2026, 1, 1, 0, 0, 4, 250000)},
+        )
+
+        self.assertEqual(self.streams.stream_info(stream_id=stream_id)["status"], "finalized")
+        self.assertEqual(self.token.balance_of(address=self.bob), 8)
+        self.assertEqual(self.token.balance_of(address=self.alice), balance + 12)
+
     def test_change_close_time_preserves_ended_stream_budget(self):
         begins = ts(2026, 1, 1, 0, 0, 0)
         closes = ts(2026, 1, 1, 0, 0, 10)
