@@ -61,6 +61,17 @@ LotteryDrawnEvent = LogEvent(
 )
 
 
+def require_canonical_hex_account(account: str):
+    assert isinstance(account, str) and account != "", "Account must be non-empty."
+    key = account.strip()
+    if len(key) != 64 or account == key.lower():
+        return
+    for character in key:
+        if character not in "0123456789abcdefABCDEF":
+            return
+    assert False, "Hex account must be a canonical lowercase 64-hex key."
+
+
 @construct
 def seed(name: str = "Weighted Lottery", operator: str = None, entropy_contract: str = "con_lottery_entropy"):
     assert importlib.code_hash(entropy_contract, "source") == ENTROPY_SOURCE_HASH, "Unexpected entropy contract source."
@@ -68,6 +79,7 @@ def seed(name: str = "Weighted Lottery", operator: str = None, entropy_contract:
     entropy_contract_name.set(entropy_contract)
     if operator is None or operator == "":
         operator = ctx.caller
+    require_canonical_hex_account(operator)
     metadata["name"] = name
     metadata["operator"] = operator
     next_lottery_id.set(0)
@@ -136,7 +148,7 @@ def pay_from_escrow(token_contract: str, amount: decimal, recipient: str):
 @export
 def set_operator(operator: str):
     require_operator()
-    assert isinstance(operator, str) and operator != "", "operator must be non-empty."
+    require_canonical_hex_account(operator)
     metadata["operator"] = operator
     return operator
 

@@ -13,7 +13,7 @@
       "name": "con_weighted_lottery",
       "role": "lottery",
       "path": "src/con_weighted_lottery.py",
-      "sha256": "1131a138284c4068dc7271ea257c9371c4fe747564fa832866e5bba9b36dba34",
+      "sha256": "7976bedbf50e4ef45f7768c8d824ba4935b4c56eee7f9402df244c3051a3719d",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [

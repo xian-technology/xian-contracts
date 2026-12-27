@@ -66,10 +66,22 @@ ActionExecutedEvent = LogEvent(
 )
 
 
+def require_canonical_hex_account(account: str):
+    assert isinstance(account, str) and account != "", "Account must be non-empty."
+    key = account.strip()
+    if len(key) != 64 or account == key.lower():
+        return
+    for character in key:
+        if character not in "0123456789abcdefABCDEF":
+            return
+    assert False, "Hex account must be a canonical lowercase 64-hex key."
+
+
 @construct
 def seed(name: str = "Scheduled Actions", operator: str = None):
     if operator is None or operator == "":
         operator = ctx.caller
+    require_canonical_hex_account(operator)
     metadata["name"] = name
     metadata["operator"] = operator
     next_action_id.set(0)
@@ -167,7 +179,7 @@ def mark_expired(action_id: int, actor: str):
 @export
 def set_operator(operator: str):
     require_operator()
-    assert isinstance(operator, str) and operator != "", "operator must be non-empty."
+    require_canonical_hex_account(operator)
     metadata["operator"] = operator
     return operator
 
