@@ -67,6 +67,9 @@ positions or migrated `0.2.0` positions.
   `emergency_withdraw_token(...)` only up to
   `get_recoverable_excess(...)`. Active principal, unpaid reward deposits, and
   accrued creator funds remain protected.
+- A pause also stops `unstake`, and it has no time limit. The owner cannot take
+  the stakes, but a stolen or lost owner key can lock them. Use a multisig or a
+  DAO as owner.
 - `transfer_ownership` nominates a successor for the emergency controls. The
   current owner retains those controls until the nominee calls
   `accept_ownership` and can cancel the pending transfer.

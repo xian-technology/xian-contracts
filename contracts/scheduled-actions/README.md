@@ -19,6 +19,9 @@ without embedding bespoke queue logic.
 - Target contracts must be explicitly allowlisted by the operator.
 - Scheduled targets are invoked through a fixed exported
   `interact(payload: dict)` entrypoint instead of arbitrary function dispatch.
+- Everybody can schedule an action for an allowlisted target, and the target
+  sees only the scheduler as caller. A target must not trust that caller, or an
+  account named in the payload, for anything but "it is time".
 - Scheduled actions can be rescheduled, expired explicitly, and are marked
   `executing` before cross-contract calls to avoid simple replay/reentrancy
   races.

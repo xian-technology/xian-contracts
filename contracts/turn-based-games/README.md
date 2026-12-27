@@ -23,6 +23,9 @@ coordination.
   flows off-chain.
 - Game-specific move validation belongs to the integrating application; the
   contract manages match lifecycle and participant agreement.
+- A match has no time limit. If the opponent stops moving or rejects every
+  result, it stays open. Do not tie a stake to the result without adding a
+  deadline of your own.
 - Move payloads are stored as references or compact strings, not full rich game
   state objects.
 
