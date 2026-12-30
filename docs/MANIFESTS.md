@@ -22,18 +22,18 @@ contracts/<package-name>/
 {
   "schema": "xian.contract_bundle.v1",
   "schema_version": 1,
-  "name": "nameservice",
-  "display_name": "Nameservice",
+  "name": "scheduled-actions",
+  "display_name": "Scheduled Actions",
   "version": "0.1.0",
-  "description": "Renewable on-chain name registry.",
+  "description": "Runs calls to allowed contracts later.",
   "source": {
     "repo": "https://github.com/xian-technology/xian-contracts"
   },
   "contracts": [
     {
-      "name": "con_nameservice",
-      "role": "registry",
-      "path": "src/con_nameservice.py",
+      "name": "con_scheduled_actions",
+      "role": "scheduler",
+      "path": "src/con_scheduled_actions.py",
       "sha256": "<sha256-of-source>",
       "deploy_order": 10
     }

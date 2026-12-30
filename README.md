@@ -17,7 +17,6 @@ from here.
 
 | Package | Status | Purpose |
 | --- | --- | --- |
-| [`nameservice`](contracts/nameservice/README.md) | curated | registry of names with renewal, public records and XSC-006 lookups |
 | [`staking`](contracts/staking/README.md) | curated | staking pools with funded annual rewards; the contract tracks what it owes, and only the excess can be recovered |
 | [`xsc001`](contracts/xsc001/README.md) | curated | checks whether a contract follows the token standard |
 | [`profile-registry`](contracts/profile-registry/README.md) | candidate | social profiles and channels, found by username |
@@ -83,7 +82,7 @@ order. Validate it, then submit the source with
 [`xian-cli`](https://github.com/xian-technology/xian-cli) or an SDK:
 
 ```bash
-uv run --project ../xian-cli xian contract bundle validate contracts/nameservice/contract-bundle.json
+uv run --project ../xian-cli xian contract bundle validate contracts/staking/contract-bundle.json
 ```
 
 Xian Hub imports a package as an immutable snapshot, not by hand:
@@ -91,7 +90,7 @@ Xian Hub imports a package as an immutable snapshot, not by hand:
 ```bash
 uv run --project ../xian-hub-web \
   python -m contracting_hub.services.contract_imports \
-  ../xian-contracts/contracts/nameservice/contract-bundle.json \
+  ../xian-contracts/contracts/staking/contract-bundle.json \
   --package-kind standalone
 ```
 
@@ -102,7 +101,8 @@ uv run --project ../xian-hub-web \
 - **Maturity is stated honestly.** Experimental contracts are not presented as ready for
   production.
 - **One owner per contract.** A contract that belongs to a product stays in the product's
-  repo. DEX contracts belong in `xian-dex`; only standalone adapters for it belong here.
+  repo. DEX contracts belong in `xian-dex` and the nameservice in `xian-names`; only
+  standalone adapters for them belong here.
 - **Contracts, not platform.** Execution rules belong in `xian-contracting`.
 - **Network packaging is elsewhere.** When a contract becomes part of a network, its
   manifest or source snapshot belongs in `xian-configs`.
@@ -126,10 +126,8 @@ What the tests take from other repos:
 
 - the stream relay tests sign with `xian-py` and use the `currency` contract from
   `xian-configs` under the strict account policy
-- the staking and nameservice tests load the `time_checkpoints` service from
-  `xian-configs` and act as its reserved node keeper; their bundles declare that
-  dependency
-- the nameservice tests run the XSC-006 checker from `xian-xips`
+- the staking tests load the `time_checkpoints` service from `xian-configs` and act as
+  its reserved node keeper; the bundle declares that dependency
 - the DEX tests of the reflection token run on the contracts from `xian-dex`, and are
   skipped when that checkout is missing
 

@@ -92,13 +92,6 @@ jobs:
             git -C xian-configs checkout -B "$BRANCH" FETCH_HEAD
           fi
 
-      - name: Checkout xian-xips for the XSC-006 interface checker
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: ${{ github.repository_owner }}/xian-xips
-          ref: main
-          path: xian-xips
-
       - name: Set up Python 3.14
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:

@@ -14,7 +14,7 @@ profile fields, and owner-managed group channels.
 
 ## Notes
 
-- This is intentionally separate from the nameservice contract. Nameservice is
+- This is intentionally separate from the nameservice in `xian-names`, which is
   ownership-oriented and transferable; this package is account-profile
   oriented.
 - Usernames and channel names are canonicalized case-insensitively and cleaned
