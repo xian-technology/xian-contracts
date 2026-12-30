@@ -12,6 +12,7 @@ RECORD_KEY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789._-"
 manager = Variable()
 pending_manager = Variable()
 mint_price = Variable()
+forever_price = Variable()
 registration_period = Variable()
 contracts_allowlist = Variable()
 enabled = Variable()
@@ -20,6 +21,8 @@ owners = Hash(default_value=None)
 lease_anchor_heights = Hash(default_value=None)
 lease_base_expiries = Hash(default_value=None)
 lease_period_days = Hash(default_value=0)
+# Bought forever. Such a name never becomes free again, so this is never undone.
+permanent = Hash(default_value=False)
 
 # Counts how often a name got a new owner. Approvals, records and primary names
 # belong to one generation, so none of them outlives the ownership it came from.
@@ -51,17 +54,24 @@ RecordChangedEvent = LogEvent(
 
 
 @construct
-def seed(manager_account: str = None, price: int = 1, registration_open: bool = False):
+def seed(
+    manager_account: str = None,
+    price: int = 1,
+    price_forever: int = 20,
+    registration_open: bool = False,
+):
     # A genesis block deploys this as "sys", an account nobody can sign for.
     if manager_account is None:
         manager_account = ctx.caller
     require_account(manager_account)
     require_price(price)
+    require_price(price_forever)
     assert isinstance(registration_open, bool), "registration_open must be True or False."
     manager.set(manager_account)
     enabled.set(registration_open)
     contracts_allowlist.set([])
     mint_price.set(price)
+    forever_price.set(price_forever)
     registration_period.set(365)
 
 
@@ -93,7 +103,7 @@ def validate_lease_days(days, base=None):
 
 def effective_expiry(name: str):
     height = lease_anchor_heights[name]
-    if height is None:
+    if height is None or permanent[name]:
         return None
     anchor = time_checkpoints.get_anchor(height=height)
     if anchor is None:
@@ -117,6 +127,11 @@ def require_account(account: str):
 
 def require_price(price: int):
     assert 0 < price < 10**61, "Mint price must be positive and within the decimal range."
+
+
+# Text such as "false" must not buy the more expensive choice.
+def require_choice(forever: bool):
+    assert isinstance(forever, bool), "forever must be True or False."
 
 
 def assert_is_manager():
@@ -163,13 +178,31 @@ def set_owner(key: str, owner: str):
     generations[key] += 1
 
 
+def take_payment(price: int):
+    currency.transfer_from(amount=price, to=manager.get(), main_account=ctx.caller)
+
+
+def buy_forever(key: str):
+    take_payment(forever_price.get())
+    permanent[key] = True
+
+
 def start_lease(key: str, base: Any, days: int):
     price = mint_price.get()
     anchor_height = request_time_anchor()
-    currency.transfer_from(amount=price, to=manager.get(), main_account=ctx.caller)
+    take_payment(price)
     lease_anchor_heights[key] = anchor_height
     lease_base_expiries[key] = base
     lease_period_days[key] = days
+
+
+def extend_lease(key: str):
+    base = effective_expiry(key)
+    days = validate_lease_days(registration_period.get())
+    if base is None:
+        base = lease_base_expiries[key]
+        days = lease_period_days[key] + days
+    start_lease(key, base, validate_lease_days(days, base))
 
 
 def move_name(key: str, owner: str, to: str):
@@ -220,7 +253,8 @@ def get_records(name: str):
 # User functions
 
 @export
-def mint_name(name: str):
+def mint_name(name: str, forever: bool = False):
+    require_choice(forever)
     assert enabled.get(), "Contract is not enabled"
     assert_if_contract_is_approved(ctx.caller)
 
@@ -229,21 +263,24 @@ def mint_name(name: str):
     assert not importlib.exists(key), "This is the name of a contract."
     assert active_name(key) is None, "Name already exists and has not expired yet."
 
-    start_lease(key, None, validate_lease_days(registration_period.get()))
+    if forever:
+        buy_forever(key)
+    else:
+        start_lease(key, None, validate_lease_days(registration_period.get()))
     set_owner(key, ctx.caller)
     NameRegisteredEvent({"name": key, "owner": ctx.caller})
 
 
 @export
-def renew_name(name: str):
+def renew_name(name: str, forever: bool = False):
+    require_choice(forever)
     key = require_owned_name(name, ctx.caller)
+    assert not permanent[key], "This name is yours forever."
 
-    base = effective_expiry(key)
-    days = validate_lease_days(registration_period.get())
-    if base is None:
-        base = lease_base_expiries[key]
-        days = lease_period_days[key] + days
-    start_lease(key, base, validate_lease_days(days, base))
+    if forever:
+        buy_forever(key)
+    else:
+        extend_lease(key)
     NameRenewedEvent({"name": key, "owner": ctx.caller})
 
 
@@ -312,6 +349,13 @@ def set_mint_price(price: int):
     assert_is_manager()
     require_price(price)
     mint_price.set(price)
+
+
+@export
+def set_forever_price(price: int):
+    assert_is_manager()
+    require_price(price)
+    forever_price.set(price)
 
 
 @export

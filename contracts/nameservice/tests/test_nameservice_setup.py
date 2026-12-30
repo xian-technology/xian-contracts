@@ -45,12 +45,14 @@ def test_the_deployer_manages_a_closed_registry_by_default(deploy):
     assert registry.manager.get() == DEPLOYER
     assert registry.enabled.get() is False
     assert registry.mint_price.get() == 1
+    assert registry.forever_price.get() == 20
 
 
 def test_a_given_manager_controls_the_registry_and_the_deployer_does_not(deploy):
-    registry = deploy(manager_account=MANAGER, price=25, registration_open=True)
+    registry = deploy(manager_account=MANAGER, price=25, price_forever=300, registration_open=True)
     assert registry.enabled.get() is True
     assert registry.mint_price.get() == 25
+    assert registry.forever_price.get() == 300
     with pytest.raises(AssertionError, match="not the manager"):
         registry.set_enabled(state=False, signer=DEPLOYER)
     registry.set_enabled(state=False, signer=MANAGER)
@@ -64,6 +66,7 @@ def test_a_given_manager_controls_the_registry_and_the_deployer_does_not(deploy)
         ({"manager_account": ""}, "non-empty"),
         ({"price": 0}, "price must be positive"),
         ({"price": 10**61}, "price must be positive"),
+        ({"price_forever": 0}, "price must be positive"),
         ({"registration_open": "yes"}, "True or False"),
     ],
 )

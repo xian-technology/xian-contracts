@@ -1,7 +1,7 @@
 # Nameservice
 
-Renewable on-chain name registry. Wallets, explorers and bots look up its names
-with the [XSC-006 name resolution](https://github.com/xian-technology/xian-xips/tree/main/XSC006_name_resolution)
+On-chain registry of names, bought for a period or forever. Wallets, explorers
+and bots look up its names with the [XSC-006 name resolution](https://github.com/xian-technology/xian-xips/tree/main/XSC006_name_resolution)
 functions and events.
 
 ## Status
@@ -27,6 +27,7 @@ standalone tests must explicitly drive the canonical service.
 | --- | --- | --- |
 | `manager_account` | the deployer | the account or contract that manages the registry and receives the payments |
 | `price` | `1` | the whole-token price of a registration period |
+| `price_forever` | `20` | the whole-token price of a name that never ends |
 | `registration_open` | `False` | whether names can be registered right away |
 
 A genesis block deploys contracts as `sys`, an account nobody can sign for, so
@@ -40,8 +41,8 @@ A genesis block deploys contracts as `sys`, an account nobody can sign for, so
 | `primary_name(address)` | everyone | the name an account chose to be shown with |
 | `expiry_of(name)` | everyone | when the name expires |
 | `get_records(name)` | everyone | the public records, such as `avatar` and `url` |
-| `mint_name(name)` | everyone | registers a free or expired name for the mint price |
-| `renew_name(name)` | owner | adds one registration period for the mint price |
+| `mint_name(name, forever=False)` | everyone | registers a free or expired name for a period, or forever |
+| `renew_name(name, forever=False)` | owner | adds one registration period, or makes the name permanent |
 | `transfer(name, to)` | owner | gives the name to another account |
 | `approve(name, to)`, `revoke_approval(name, to)` | owner | allows or stops delivery to one account |
 | `transfer_from(name, to, main_account)` | everyone | delivers an approved name |
@@ -76,6 +77,10 @@ whenever they show it, because it can be sold later.
   service. Ordinary future-expiry renewals retain their existing extension.
   Pending renewals combine unserved paid days and use the latest captured
   request height, with constant work and no history scan.
+- `permanent[name]` is `True` for a name that was bought forever. It has no
+  expiry: `expiry_of` returns `None`, and nobody can register it again. It stays
+  permanent when it gets a new owner, and cannot be renewed. Making a leased name
+  permanent costs the full price; paid time is not refunded.
 - Transfers keep the lease clock and paid term. The registration of an expired
   name starts a new lease.
 - Periods must be positive integers. Configuration, individual terms and
@@ -88,7 +93,7 @@ whenever they show it, because it can be sold later.
   current manager keeps the role and the payments, and can name someone else or
   stop with `cancel_manager_handover()`. `get_pending_manager()` returns the
   named successor. This is how the DEX and the foundation change owners too.
-- The manager controls pricing, registration period, contract allowlist, and
+- The manager controls both prices, registration period, contract allowlist, and
   whether the registry is enabled. Mint and renewal pricing uses a positive
   whole-token amount within the VM's decimal range.
 - Transfer recipients, approval destinations, and replacement managers must
