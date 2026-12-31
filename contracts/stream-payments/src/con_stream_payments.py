@@ -283,13 +283,16 @@ def perform_create_stream(
     return stream_id
 
 
-def shorten_stream_internal(stream_id: str, requested_close):
+def shorten_stream_internal(stream_id: str, requested_close=None):
     require_active_stream(stream_id)
 
     current_close = streams[stream_id, CLOSE_KEY]
     begins = streams[stream_id, BEGIN_KEY]
     sender = streams[stream_id, SENDER_KEY]
 
+    # A request to stop now may reach the chain after the scheduled end.
+    if requested_close is None:
+        requested_close = min(now, current_close)
     assert requested_close <= current_close, (
         "Stream close time cannot be extended. Create a new stream instead."
     )
@@ -399,7 +402,7 @@ def balance_stream(stream_id: str):
     return amount
 
 
-def move_close_time(stream_id: str, requested_close):
+def move_close_time(stream_id: str, requested_close=None):
     require_active_stream(stream_id)
     assert ctx.caller == streams[stream_id, SENDER_KEY], (
         "Only sender can change the close time of a stream."
@@ -438,7 +441,10 @@ def finalize_stream(stream_id: str):
     assert ctx.caller in [sender, receiver], (
         "Only sender or receiver can finalize a stream."
     )
-    assert streams[stream_id, CLOSE_KEY] <= now, "Stream has not closed yet."
+    # A sender can shorten a future stream to an empty window. The full
+    # deposit has already been refunded and nothing can accrue.
+    closes = streams[stream_id, CLOSE_KEY]
+    assert closes <= now or closes == streams[stream_id, BEGIN_KEY], "Stream has not closed yet."
     assert claimable_amount_internal(stream_id) == ZERO, (
         "Stream has outstanding balance."
     )
@@ -457,8 +463,7 @@ def finalize_stream(stream_id: str):
 
 @export
 def close_balance_finalize(stream_id: str):
-    require_active_stream(stream_id)
-    move_close_time(stream_id, min(now, streams[stream_id, CLOSE_KEY]))
+    move_close_time(stream_id)
     balance_finalize(stream_id=stream_id)
 
 
@@ -478,10 +483,7 @@ def forfeit_stream(stream_id: str):
     sender = streams[stream_id, SENDER_KEY]
     assert ctx.caller == receiver, "Only receiver can forfeit a stream."
 
-    previous_close, effective_close, refund = shorten_stream_internal(
-        stream_id,
-        now,
-    )
+    previous_close, effective_close, refund = shorten_stream_internal(stream_id)
     claimed_amount = payout_claimable_amount(stream_id)
     streams[stream_id, STATUS_KEY] = STREAM_FORFEITED
 

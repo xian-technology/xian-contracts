@@ -25,6 +25,12 @@ token contract. Each stream:
 - allows the receiver to forfeit the future part of a stream
 - supports `create_stream_from_permit(...)` relays for XSC-002 tokens
 
+Before a stream begins, the sender can call `close_balance_finalize` to
+cancel it and recover the full deposit. The close time then equals the start
+time. If a receiver's `forfeit_stream` call arrives after the scheduled end,
+the original end still applies and the receiver gets the unpaid remainder
+without extending the stream.
+
 ## Implementation Model
 
 - multiplying the fixed-point decimal rate by an integer count of elapsed seconds

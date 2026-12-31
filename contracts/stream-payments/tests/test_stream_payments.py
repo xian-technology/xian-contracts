@@ -79,7 +79,7 @@ class TestStreamPayments(unittest.TestCase):
     def tearDown(self):
         self.client.flush()
 
-    def create_stream(self, *, begins, closes, rate, signer=None):
+    def create_stream(self, *, begins, closes, rate, signer=None, created_at=None):
         total_seconds = diff_seconds(begins, closes)
         total_amount = ContractingDecimal(rate) * total_seconds
         signer = signer or self.alice
@@ -95,7 +95,7 @@ class TestStreamPayments(unittest.TestCase):
             begins=begins,
             closes=closes,
             signer=signer,
-            environment={"now": parse_dt(begins)},
+            environment={"now": created_at or parse_dt(begins)},
         )
 
     def test_create_stream_escrows_full_budget(self):
@@ -186,6 +186,24 @@ class TestStreamPayments(unittest.TestCase):
             "finalized",
         )
 
+    def test_sender_can_cancel_a_future_stream_and_recover_all_funding(self):
+        begins = ts(2026, 1, 2)
+        stream_id = self.create_stream(
+            begins=begins, closes=ts(2026, 1, 2, second=10), rate=2,
+            created_at=Datetime(2026, 1, 1),
+        )
+        before_start = {"now": Datetime(2026, 1, 1, 12)}
+        with self.assertRaisesRegex(AssertionError, "has not closed"):
+            self.streams.finalize_stream(stream_id=stream_id, signer=self.bob, environment=before_start)
+        self.streams.close_balance_finalize(
+            stream_id=stream_id, signer=self.alice, environment=before_start,
+        )
+        info = self.streams.stream_info(stream_id=stream_id)
+        self.assertEqual((info["status"], info["closes"], info["deposit"]), ("finalized", begins, 0))
+        self.assertEqual(self.token.balance_of(address=self.alice), 500000)
+        self.assertEqual(self.token.balance_of(address="con_stream_payments"), 0)
+        self.assertEqual(self.token.balance_of(address=self.bob), 0)
+
     def test_close_balance_finalize_settles_already_ended_stream(self):
         begins = ts(2026, 1, 1, 0, 0, 0)
         closes = ts(2026, 1, 1, 0, 0, 10)
@@ -220,6 +238,23 @@ class TestStreamPayments(unittest.TestCase):
         self.assertEqual(self.token.balance_of(address=self.bob), 8)
         self.assertEqual(self.token.balance_of(address=self.alice), balance + 12)
 
+    def test_receiver_can_settle_at_the_exact_end_but_not_one_second_before(self):
+        stream_id = self.create_stream(
+            begins=ts(2026, 1, 1), closes=ts(2026, 1, 1, second=10), rate=2,
+        )
+        with self.assertRaisesRegex(AssertionError, "has not closed"):
+            self.streams.balance_finalize(
+                stream_id=stream_id, signer=self.bob,
+                environment={"now": Datetime(2026, 1, 1, 0, 0, 9)},
+            )
+        self.assertEqual(self.token.balance_of(address=self.bob), 0)
+        self.streams.balance_finalize(
+            stream_id=stream_id, signer=self.bob,
+            environment={"now": Datetime(2026, 1, 1, 0, 0, 10)},
+        )
+        self.assertEqual(self.token.balance_of(address=self.bob), 20)
+        self.assertEqual(self.streams.stream_info(stream_id=stream_id)["status"], "finalized")
+
     def test_change_close_time_preserves_ended_stream_budget(self):
         begins = ts(2026, 1, 1, 0, 0, 0)
         closes = ts(2026, 1, 1, 0, 0, 10)
@@ -235,6 +270,22 @@ class TestStreamPayments(unittest.TestCase):
         self.assertEqual(effective_close, closes)
         self.assertEqual(self.streams.stream_info(stream_id=stream_id)["deposit"], 20)
         self.assertEqual(self.token.balance_of(address="con_stream_payments"), 20)
+
+    def test_forfeit_processed_after_close_pays_the_unclaimed_remainder(self):
+        closes = ts(2026, 1, 1, second=10)
+        stream_id = self.create_stream(begins=ts(2026, 1, 1), closes=closes, rate=2)
+        self.streams.balance_stream(
+            stream_id=stream_id, signer=self.bob, environment={"now": Datetime(2026, 1, 1, 0, 0, 4)}
+        )
+        late = {"now": Datetime(2026, 1, 2)}
+        self.streams.forfeit_stream(stream_id=stream_id, signer=self.bob, environment=late)
+        info = self.streams.stream_info(stream_id=stream_id)
+        self.assertEqual((info["status"], info["closes"], info["claimed"]), ("forfeited", closes, 20))
+        self.assertEqual(self.token.balance_of(address=self.bob), 20)
+        self.assertEqual(self.token.balance_of(address=self.alice), 499980)
+        self.assertEqual(self.token.balance_of(address="con_stream_payments"), 0)
+        with self.assertRaisesRegex(AssertionError, "not active"):
+            self.streams.forfeit_stream(stream_id=stream_id, signer=self.bob, environment=late)
 
     def test_forfeit_stream_refunds_future_and_pays_accrued(self):
         begins = ts(2026, 1, 1, 0, 0, 0)
