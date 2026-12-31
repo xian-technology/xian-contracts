@@ -3,9 +3,10 @@
 [![CI](https://github.com/xian-technology/xian-contracts/actions/workflows/validate.yml/badge.svg)](https://github.com/xian-technology/xian-contracts/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`xian-contracts` is the library of reusable smart contracts for Xian: a name service,
-staking, payment streams, lotteries, a token checker and more. Each contract comes with
-its own documentation, tests and a manifest with pinned hashes.
+`xian-contracts` contains reusable smart contracts for staking, payment streams,
+lotteries, token checks and more. Each package includes documentation, tests and a
+manifest with pinned hashes. The name service, auctions and offers live in
+[xian-names](https://github.com/xian-technology/xian-names).
 
 Use it to deploy a proven contract, or as a starting point for your own. To learn how to
 write one, read the [contract guide](https://docs.xian.technology/smart-contracts/). To
