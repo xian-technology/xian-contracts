@@ -394,6 +394,16 @@ class TestReflectionToken(unittest.TestCase):
             )
             self.assertEqual(result["events"][0]["data"]["excluded"], excluded)
 
+    def test_blank_recipient_cannot_swallow_a_payment(self):
+        before = self.token.balance_of(address=self.operator)
+        for recipient in ("", " \t "):
+            with (
+                self.subTest(recipient=recipient),
+                self.assertRaisesRegex(AssertionError, "non-empty"),
+            ):
+                self.token.transfer(amount=5, to=recipient, signer=self.operator)
+        self.assertEqual(self.token.balance_of(address=self.operator), before)
+
     def test_approval_can_be_revoked(self):
         self.token.approve(amount=100, to=self.bob, signer=self.operator)
         self.token.approve(amount=0, to=self.bob, signer=self.operator)

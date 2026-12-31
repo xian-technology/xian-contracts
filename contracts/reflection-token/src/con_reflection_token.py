@@ -63,7 +63,7 @@ def to_decimal(value):
 
 
 def require_address(name: str, address: str):
-    assert isinstance(address, str) and address != "", name + " must be non-empty!"
+    assert isinstance(address, str) and address.strip() != "", name + " must be non-empty!"
     require_canonical_hex_account(address)
 
 
