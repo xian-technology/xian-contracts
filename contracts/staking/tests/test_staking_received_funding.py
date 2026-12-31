@@ -12,12 +12,14 @@ balances = Hash(default_value=0)
 received_bps = Variable()
 payout_bps = Variable()
 debit_bps = Variable()
+funding_debit_bps = Variable()
 @construct
-def seed(received_bps_value: int = 10000, payout_bps_value: int = 10000, debit_bps_value: int = 10000):
+def seed(received_bps_value: int = 10000, payout_bps_value: int = 10000, debit_bps_value: int = 10000, funding_debit: int = 10000):
     balances["alice"] = 1000
     received_bps.set(received_bps_value)
     payout_bps.set(payout_bps_value)
     debit_bps.set(debit_bps_value)
+    funding_debit_bps.set(funding_debit)
 @export
 def balance_of(address: str):
     return balances[address]
@@ -29,14 +31,23 @@ def transfer(amount: decimal, to: str):
     balances[to] += amount * payout_bps.get() / 10000
 @export
 def transfer_from(amount: decimal, to: str, main_account: str):
-    assert balances[main_account] >= amount
-    balances[main_account] -= amount
+    debit = amount * funding_debit_bps.get() / 10000
+    assert balances[main_account] >= debit
+    balances[main_account] -= debit
     balances[to] += amount * received_bps.get() / 10000
 """
 
 
 def setup_pool(
-    tmp_path, purpose, received_bps, *, payout_bps=10000, debit_bps=10000, apy=0, source=TOKEN
+    tmp_path,
+    purpose,
+    received_bps,
+    *,
+    payout_bps=10000,
+    debit_bps=10000,
+    funding_debit=10000,
+    apy=0,
+    source=TOKEN,
 ):
     client = ContractingClient(storage_home=tmp_path)
     deploy_time_checkpoints(client)
@@ -48,6 +59,7 @@ def setup_pool(
             "received_bps_value": received_bps,
             "payout_bps_value": payout_bps,
             "debit_bps_value": debit_bps,
+            "funding_debit": funding_debit,
         },
     )
     client.submit(
@@ -95,9 +107,9 @@ def test_staking_checks_payout_interface_before_taking_custody(tmp_path, purpose
 
 
 @pytest.mark.parametrize("purpose", ["principal", "rewards", "entry_fee"])
-@pytest.mark.parametrize("received_bps", [5000, 0])
-def test_staking_liabilities_cannot_exceed_received_funding(tmp_path, purpose, received_bps):
-    client, staking, pool = setup_pool(tmp_path, purpose, received_bps)
+@pytest.mark.parametrize("received_bps,charged_bps", [(5000, 10000), (0, 10000), (10000, 11000)])
+def test_staking_requires_exact_funding(tmp_path, purpose, received_bps, charged_bps):
+    client, staking, pool = setup_pool(tmp_path, purpose, received_bps, funding_debit=charged_bps)
     token = client.get_contract_proxy("con_taxed")
     with pytest.raises(AssertionError, match="exact token transfer"):
         fund(staking, pool, purpose)
@@ -116,12 +128,15 @@ def test_staking_liabilities_cannot_exceed_received_funding(tmp_path, purpose, r
 @pytest.mark.parametrize("purpose", ["principal", "rewards", "entry_fee"])
 def test_exact_funding_remains_usable_and_backed(tmp_path, purpose):
     client, staking, pool = setup_pool(tmp_path, purpose, 10000)
-    fund(staking, pool, purpose)
     token = client.get_contract_proxy("con_taxed")
+    amount = 10 if purpose == "entry_fee" else 100
+    token.transfer(amount=1000 - amount, to="bob", signer="alice")
+    fund(staking, pool, purpose)
+    assert token.balance_of(address="alice") == 0
     assert staking.get_token_liability(token_contract="con_taxed")["total"] == token.balance_of(
         address="con_staking"
     )
-    assert token.balance_of(address="con_staking") == (10 if purpose == "entry_fee" else 100)
+    assert token.balance_of(address="con_staking") == amount
 
 
 @pytest.mark.parametrize("purpose", ["principal", "rewards", "entry_fee", "excess"])

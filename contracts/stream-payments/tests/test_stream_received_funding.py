@@ -7,13 +7,15 @@ from conftest import catalog_source
 TOKEN = """
 balances = Hash(default_value=0)
 received_bps = Variable()
+charged_bps = Variable()
 payout_bps = Variable()
 observed_stream = Variable()
 observed_claimable = Variable()
 @construct
-def seed(received_bps_value: int = 10000, payout_bps_value: int = 10000):
+def seed(received_bps_value: int = 10000, payout_bps_value: int = 10000, charged_bps_value: int = 10000):
     balances["alice"] = 1000
     received_bps.set(received_bps_value)
+    charged_bps.set(charged_bps_value)
     payout_bps.set(payout_bps_value)
 @export
 def balance_of(address: str):
@@ -35,18 +37,23 @@ def transfer(amount: decimal, to: str):
     balances[to] += amount * payout_bps.get() / 10000
 @export
 def transfer_from(amount: decimal, to: str, main_account: str):
-    assert balances[main_account] >= amount
-    balances[main_account] -= amount
+    debit = amount * charged_bps.get() / 10000
+    assert balances[main_account] >= debit
+    balances[main_account] -= debit
     balances[to] += amount * received_bps.get() / 10000
 """
 
 
-def stream_contract(tmp_path, received_bps, payout_bps=10000):
+def stream_contract(tmp_path, received_bps, payout_bps=10000, charged_bps=10000):
     client = ContractingClient(storage_home=tmp_path)
     client.submit(
         TOKEN,
         name="con_token",
-        constructor_args={"received_bps_value": received_bps, "payout_bps_value": payout_bps},
+        constructor_args={
+            "received_bps_value": received_bps,
+            "payout_bps_value": payout_bps,
+            "charged_bps_value": charged_bps,
+        },
     )
     client.submit(
         catalog_source("stream-payments", "con_stream_payments.py").read_text(),
@@ -67,10 +74,10 @@ def create(streams, receiver="bob", token_contract="con_token"):
     )
 
 
-@pytest.mark.parametrize("received_bps", [5000, 0])
+@pytest.mark.parametrize("received_bps,charged_bps", [(5000, 10000), (0, 10000), (10000, 11000)])
 @pytest.mark.parametrize("existing_reserves", [0, 200])
-def test_stream_cannot_promise_unreceived_escrow(tmp_path, received_bps, existing_reserves):
-    client, streams = stream_contract(tmp_path, received_bps)
+def test_stream_requires_exact_funding(tmp_path, received_bps, charged_bps, existing_reserves):
+    client, streams = stream_contract(tmp_path, received_bps, charged_bps=charged_bps)
     token = client.get_contract_proxy("con_token")
     if existing_reserves:
         token.transfer(amount=existing_reserves, to="con_stream", signer="alice")
@@ -82,12 +89,15 @@ def test_stream_cannot_promise_unreceived_escrow(tmp_path, received_bps, existin
 
 def test_exact_stream_funding_remains_claimable(tmp_path):
     client, streams = stream_contract(tmp_path, 10000)
+    token = client.get_contract_proxy("con_token")
+    token.transfer(amount=900, to="carol", signer="alice")
     stream = create(streams)
+    assert token.balance_of(address="alice") == 0
     claimed = streams.balance_stream(
         stream_id=stream, signer="bob", environment={"now": Datetime(2026, 1, 1, 0, 0, 10)}
     )
     assert claimed == 100
-    assert client.get_contract_proxy("con_token").balance_of(address="bob") == 100
+    assert token.balance_of(address="bob") == 100
 
 
 def test_token_observes_claim_already_accounted_for_during_payment(tmp_path):

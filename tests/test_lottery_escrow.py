@@ -14,12 +14,14 @@ from conftest import (
 TOKEN = """
 balances = Hash(default_value=0)
 funding_rate = Variable()
+debit_rate = Variable()
 payout_rate = Variable()
 
 @construct
-def seed(funding: decimal, payout: decimal):
+def seed(funding: decimal, payout: decimal, debit: decimal):
     balances[ctx.caller] = 1000
     funding_rate.set(funding)
+    debit_rate.set(debit)
     payout_rate.set(payout)
 
 @export
@@ -33,8 +35,9 @@ def set_funding(rate: decimal):
 
 @export
 def transfer_from(amount: decimal, to: str, main_account: str):
-    assert balances[main_account] >= amount
-    balances[main_account] -= amount
+    debit = amount * debit_rate.get()
+    assert balances[main_account] >= debit
+    balances[main_account] -= debit
     balances[to] += amount * funding_rate.get()
 
 @export
@@ -45,13 +48,14 @@ def transfer(amount: decimal, to: str):
 """
 
 
-def deploy(client, package, name, *, funding=1, payout=1, token_source=TOKEN):
+def deploy(client, package, name, *, funding=1, payout=1, debit=1, token_source=TOKEN):
     entropy = deploy_lottery_entropy(client)
     client.submit(
         token_source,
         name="con_token",
         constructor_args={
             "funding": ContractingDecimal(str(funding)),
+            "debit": ContractingDecimal(str(debit)),
             "payout": ContractingDecimal(str(payout)),
         },
     )
@@ -94,10 +98,12 @@ def test_simple_lottery_rejects_token_without_payout_export(tmp_path):
         assert token.balance_of(address="con_lottery") == 0
 
 
-@pytest.mark.parametrize("funding", [0, "0.5"])
-def test_simple_lottery_requires_exact_prize_funding(tmp_path, funding):
+@pytest.mark.parametrize("funding,debit", [(0, 1), ("0.5", 1), (1, "1.1")])
+def test_simple_lottery_requires_exact_prize_funding(tmp_path, funding, debit):
     with ContractingClient(storage_home=tmp_path) as client:
-        lottery, token, entropy = deploy(client, "lottery", "con_lottery", funding=funding)
+        lottery, token, entropy = deploy(
+            client, "lottery", "con_lottery", funding=funding, debit=debit
+        )
         with pytest.raises(AssertionError, match="exact escrow transfer"):
             start_simple(lottery, entropy)
         assert entropy.get_round(lottery="con_lottery", round_id=1) is None
@@ -107,11 +113,11 @@ def test_simple_lottery_requires_exact_prize_funding(tmp_path, funding):
             lottery.lottery_register(lottery_id=1, signer="alice")
 
 
-@pytest.mark.parametrize("funding", [0, "0.5"])
-def test_weighted_lottery_requires_exact_ticket_funding(tmp_path, funding):
+@pytest.mark.parametrize("funding,debit", [(0, 1), ("0.5", 1), (1, "1.1")])
+def test_weighted_lottery_requires_exact_ticket_funding(tmp_path, funding, debit):
     with ContractingClient(storage_home=tmp_path) as client:
         lottery, token, entropy = deploy(
-            client, "weighted-lottery", "con_weighted_lottery", funding=funding
+            client, "weighted-lottery", "con_weighted_lottery", funding=funding, debit=debit
         )
         lottery_id = start_weighted(lottery, entropy)
         with pytest.raises(AssertionError, match="exact escrow transfer"):
@@ -121,6 +127,24 @@ def test_weighted_lottery_requires_exact_ticket_funding(tmp_path, funding):
         assert lottery.get_entry_count(lottery_id=lottery_id) == 0
         assert lottery.get_lottery(lottery_id=lottery_id)["pot_amount"] == 0
         assert token.balance_of(address="sys") == 1000
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_funding_can_use_the_full_balance(tmp_path, weighted):
+    with ContractingClient(storage_home=tmp_path) as client:
+        package = "weighted-lottery" if weighted else "lottery"
+        name = "con_weighted_lottery" if weighted else "con_lottery"
+        lottery, token, entropy = deploy(client, package, name)
+        token.transfer(amount=900, to="alice")
+        if weighted:
+            lottery_id = start_weighted(lottery, entropy)
+            lottery.buy_tickets(
+                lottery_id=lottery_id, ticket_count=10, environment=lottery_height(4)
+            )
+        else:
+            start_simple(lottery, entropy)
+        assert token.balance_of(address="sys") == 0
+        assert token.balance_of(address=name) == 100
 
 
 def test_existing_weighted_pot_does_not_cover_another_rounds_shortfall(tmp_path):

@@ -227,6 +227,9 @@ def perform_create_stream(
     )
     assert not stream_exists(stream_id), "Stream already exists."
 
+    # A relay may spend only the signed budget, including any cost of the permit.
+    escrow_before = token.balance_of(address=ctx.this)
+    sender_before = token.balance_of(address=sender)
     if authorization is not None:
         assert importlib.enforce_interface(token_contract, PERMIT_INTERFACE), (
             "Stream relays require XSC-002."
@@ -241,13 +244,15 @@ def perform_create_stream(
             context=f"xian-stream-v1|{receiver}|{rate_value}|{begins}|{closes}",
         )
 
-    escrow_before = token.balance_of(address=ctx.this)
     token.transfer_from(
         amount=deposit,
         to=ctx.this,
         main_account=sender,
     )
-    assert token.balance_of(address=ctx.this) == escrow_before + deposit, "Stream requires an exact escrow transfer."
+    assert (
+        token.balance_of(address=ctx.this) == escrow_before + deposit
+        and (token.balance_of(address=sender) or 0) == sender_before - deposit
+    ), "Stream requires an exact escrow transfer."
 
     streams[stream_id, TOKEN_KEY] = token_contract
     streams[stream_id, SENDER_KEY] = sender

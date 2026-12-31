@@ -24,8 +24,8 @@ Simple creator-funded lottery contract.
   its prize to the creator.
 - Before taking the prize, the contract checks the token's `transfer_from`,
   `transfer`, and `balance_of(address)` signatures.
-  The creator deposits a positive `decimal` prize. Funding must increase escrow
-  by exactly the prize amount. A completed draw debits escrow and credits the
+  The creator deposits a positive `decimal` prize. Funding must debit the creator
+  and credit escrow by exactly the prize amount. A completed draw debits escrow and credits the
   winner by that same amount. A transfer that changes either balance by a
   different amount reverts the transaction.
 

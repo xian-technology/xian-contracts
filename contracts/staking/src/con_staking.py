@@ -101,8 +101,12 @@ def receive_tokens(token_contract: str, amount: decimal):
     )
     token = importlib.import_module(token_contract)
     balance_before = token.balance_of(address=ctx.this)
+    sender_before = token.balance_of(address=ctx.caller)
     token.transfer_from(amount=amount, to=ctx.this, main_account=ctx.caller)
-    assert token.balance_of(address=ctx.this) == balance_before + amount, "Staking requires an exact token transfer."
+    assert (
+        token.balance_of(address=ctx.this) == balance_before + amount
+        and (token.balance_of(address=ctx.caller) or 0) == sender_before - amount
+    ), "Staking requires an exact token transfer."
 
 
 def pay_from_escrow(token_contract: str, amount: decimal, recipient: str):

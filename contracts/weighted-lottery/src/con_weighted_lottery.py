@@ -224,10 +224,12 @@ def buy_tickets(lottery_id: int, ticket_count: int):
     token_contract = lotteries[lottery_id, "token_contract"]
     token = importlib.import_module(token_contract)
     escrow_before = token.balance_of(address=ctx.this) or 0
+    sender_before = token.balance_of(address=ctx.caller)
     token.transfer_from(amount=amount, to=ctx.this, main_account=ctx.caller)
-    assert token.balance_of(address=ctx.this) == escrow_before + amount, (
-        "Lottery requires an exact escrow transfer."
-    )
+    assert (
+        token.balance_of(address=ctx.this) == escrow_before + amount
+        and (token.balance_of(address=ctx.caller) or 0) == sender_before - amount
+    ), "Lottery requires an exact escrow transfer."
 
     entries[lottery_id, ctx.caller] = (
         entries[lottery_id, ctx.caller] + ticket_count

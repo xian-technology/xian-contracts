@@ -54,9 +54,10 @@ The streamed token contract must expose:
 - `balance_of(address)`
 
 The contract validates that interface before using the token.
-It verifies the exact escrow balance increase before creating a stream, so
-fee-on-transfer and no-op funding cannot leave promises backed by other streams'
-assets. Claims and refunds verify the exact debit from escrow and the exact
+It verifies that the sender pays and escrow receives exactly the stream budget.
+For a relay, this check includes redeeming the permit. If the token charges
+either side a fee, the stream and any permit redemption roll back together.
+Claims and refunds verify the exact debit from escrow and the exact
 credit to the recipient. The contract records a claim before calling the token.
 If settlement fails, the claim and token transfer roll back together.
 The stream escrow contract cannot be its own receiver. Receivers that are

@@ -13,7 +13,7 @@
       "name": "con_lottery",
       "role": "lottery",
       "path": "src/con_lottery.py",
-      "sha256": "46e5231d2bd8a52e70dab444ff123d72ffac858da3072fbeb89ac4bb19722716",
+      "sha256": "c8b36957a5aba1536836124b325985e3eb361b30045770504ac3017b2359d595",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [

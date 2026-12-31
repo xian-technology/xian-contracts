@@ -258,13 +258,20 @@ class TestStreamPayments(unittest.TestCase):
             "forfeited",
         )
 
-    def signed_stream(self, balance=10):
+    def signed_stream(self, balance=10, *, permit_fee=False):
         master = create_account_master("local", policy_version=2)
         wallet = HybridWallet(account_backup_from_master(master, "active"))
         owner = wallet.public_key
         currency = ROOT.parents[2] / "xian-configs/contracts/currency.s.py"
+        source = currency.read_text()
+        if permit_fee:
+            # Keep the real signature check but charge the owner for redeeming the permit.
+            source = source.replace(
+                "permit_nonces[owner] = nonce + 1",
+                "permit_nonces[owner] = nonce + 1\n    balances[owner] -= 1",
+            )
         self.client.submit(
-            currency.read_text(),
+            source,
             name="currency",
             constructor_args={"initial_balances": {owner: balance}},
         )
@@ -307,6 +314,16 @@ class TestStreamPayments(unittest.TestCase):
         self.assertEqual(token.permit_nonces[owner], 1)
         with self.assertRaisesRegex(AssertionError, "nonce"):
             self.streams.create_stream_from_permit(**args)
+
+    def test_relay_cannot_charge_more_than_the_signed_budget(self):
+        token, args = self.signed_stream(permit_fee=True)
+        owner = args["sender"]
+        with self.assertRaisesRegex(AssertionError, "exact escrow transfer"):
+            self.streams.create_stream_from_permit(**args)
+        self.assertEqual(token.balance_of(address=owner), 10)
+        self.assertEqual(token.balance_of(address="con_stream_payments"), 0)
+        self.assertIsNone(token.quick_read("permit_nonces", owner))
+        self.assertIsNone(token.quick_read("approvals", owner, ["con_stream_payments"]))
 
     def test_relay_binds_receiver_and_schedule_even_for_the_same_budget(self):
         token, args = self.signed_stream()

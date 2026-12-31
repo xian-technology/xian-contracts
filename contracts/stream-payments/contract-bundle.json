@@ -13,7 +13,7 @@
       "name": "con_stream_payments",
       "role": "streaming",
       "path": "src/con_stream_payments.py",
-      "sha256": "12f6237a018062a722b63e776f222c4c5d8e4820887e9a7e4be1b646f45f227c",
+      "sha256": "0258fe75a90d2ccd7383fb177cc488f6616c59f8aef588592b7df44b33611b77",
       "deploy_order": 10
     }
   ]

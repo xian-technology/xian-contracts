@@ -44,14 +44,16 @@ def lottery_start(
     )
     token = importlib.import_module(token_contract)
     escrow_before = token.balance_of(address=ctx.this) or 0
+    sender_before = token.balance_of(address=ctx.caller)
     token.transfer_from(
         main_account=ctx.caller,
         amount=total_amount,
         to=ctx.this
     )
-    assert token.balance_of(address=ctx.this) == escrow_before + total_amount, (
-        'Lottery requires an exact escrow transfer.'
-    )
+    assert (
+        token.balance_of(address=ctx.this) == escrow_before + total_amount
+        and (token.balance_of(address=ctx.caller) or 0) == sender_before - total_amount
+    ), 'Lottery requires an exact escrow transfer.'
 
     data[lottery_id] = lottery_id
     data[lottery_id, 'creator'] = ctx.caller

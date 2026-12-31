@@ -59,10 +59,10 @@ positions or migrated `0.2.0` positions.
 - Principal, deposited rewards, and creator-owned fees/penalties are tracked as
   separate per-token liabilities. `get_token_liability(...)` exposes their
   totals for custody monitoring.
-- Principal, rewards, and entry-fee funding must increase custody by exactly
-  the requested amount before any liability is credited. Before accepting
+- Principal, rewards, and entry-fee funding must debit the payer and credit
+  custody by exactly the requested amount. Before accepting
   funding, staking checks the token's `transfer_from`, `transfer`, and
-  `balance_of(address)` signatures. Short and no-op transfers revert atomically.
+  `balance_of(address)` signatures. A fee on either side rolls back the deposit.
 - Emergency recovery is excess-only: while paused, the contract owner may call
   `emergency_withdraw_token(...)` only up to
   `get_recoverable_excess(...)`. Active principal, unpaid reward deposits, and
