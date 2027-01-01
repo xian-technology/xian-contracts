@@ -32,7 +32,7 @@ def open_round(
     reveal_deadline: int,
 ):
     assert rounds[ctx.caller, round_id] is None, "Entropy round already exists."
-    assert isinstance(beacon, str) and beacon != "" and beacon != creator, (
+    assert isinstance(beacon, str) and beacon.strip() != "" and beacon != creator, (
         "Choose a separate beacon account."
     )
     assert block_num > 0 and close_height > block_num, (

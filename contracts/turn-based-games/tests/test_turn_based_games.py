@@ -30,6 +30,10 @@ class TestTurnBasedGames(unittest.TestCase):
     def tearDown(self):
         self.client.flush()
 
+    def test_private_match_refuses_a_blank_opponent(self):
+        with self.assertRaisesRegex(AssertionError, "must specify an opponent"):
+            self.games.create_match(game_type="Chess", opponent=" \t", signer=self.alice)
+
     def test_moves_keep_last_state_ref_when_omitted(self):
         match_id = self.games.create_match(
             game_type="CHESS",

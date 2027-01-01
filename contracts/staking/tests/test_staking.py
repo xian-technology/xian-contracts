@@ -1220,6 +1220,12 @@ def approve(amount: decimal, to: str):
             self.staking.emergency_pause(signer=self.creator)
         self.assertIn("Only contract owner can pause", str(context.exception))
 
+    def test_blank_nomination_cannot_replace_the_pending_owner(self):
+        self.staking.transfer_ownership(new_owner=self.creator, signer=self.owner)
+        with self.assertRaisesRegex(AssertionError, "New owner must be non-empty"):
+            self.staking.transfer_ownership(new_owner=" \t", signer=self.owner)
+        self.assertEqual(self.staking.accept_ownership(signer=self.creator), self.creator)
+
     def test_owner_handoff_requires_acceptance_and_can_be_cancelled(self):
         self.staking.transfer_ownership(new_owner=self.creator, signer=self.owner)
         with self.assertRaisesRegex(AssertionError, "Only contract owner"):

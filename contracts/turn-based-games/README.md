@@ -18,6 +18,8 @@ coordination.
   go rules directly.
 - The shared match manager records explicit participants, turn order, move
   references and accepted results.
+- Use a nonblank operator account. A private game also requires a nonblank
+  opponent so the invited player can accept or decline.
 - The current scaffold also covers invited-opponent decline, participant
   resignation, and per-move reads so clients do not need to reconstruct those
   flows off-chain.

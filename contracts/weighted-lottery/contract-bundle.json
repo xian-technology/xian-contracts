@@ -13,13 +13,13 @@
       "name": "con_weighted_lottery",
       "role": "lottery",
       "path": "src/con_weighted_lottery.py",
-      "sha256": "7da71e5ed0f35cbbbc9df3085eaae374c09ec7d7fcfef1afa9794c15a4579371",
+      "sha256": "1663e76185f1c915bce161a3f5037e628b4782f289bab36bd15de8556be54e28",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [
           {
             "contract": "con_lottery_entropy",
-            "source_sha3_256": "6dfb5dd490f91f932f81a1221c26dd3b3ad1589527eea9771286d842ba792061"
+            "source_sha3_256": "c0d8f4658a67a390389db10fefe19930f0b88b936eff609e57c59c588d6e83c8"
           }
         ]
       }

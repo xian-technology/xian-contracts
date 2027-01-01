@@ -13,13 +13,13 @@
       "name": "con_lottery",
       "role": "lottery",
       "path": "src/con_lottery.py",
-      "sha256": "c8b36957a5aba1536836124b325985e3eb361b30045770504ac3017b2359d595",
+      "sha256": "3361ac7d00877321009cb009891e59b5c853d96a50884fc270f57b346280f840",
       "deploy_order": 10,
       "metadata": {
         "platform_dependencies": [
           {
             "contract": "con_lottery_entropy",
-            "source_sha3_256": "6dfb5dd490f91f932f81a1221c26dd3b3ad1589527eea9771286d842ba792061"
+            "source_sha3_256": "c0d8f4658a67a390389db10fefe19930f0b88b936eff609e57c59c588d6e83c8"
           }
         ]
       }

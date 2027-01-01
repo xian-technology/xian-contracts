@@ -534,7 +534,7 @@ def calculate_rewards(pool_id: str, staker: str):
 @export
 def transfer_ownership(new_owner: str):
     assert ctx.caller == contract_owner.get(), "Only contract owner can nominate a successor."
-    assert isinstance(new_owner, str) and new_owner != "", "New owner must be non-empty."
+    assert isinstance(new_owner, str) and new_owner.strip() != "", "New owner must be non-empty."
     assert new_owner != ctx.caller, "New owner must differ from the current owner."
     pending_owner.set(new_owner)
     return new_owner

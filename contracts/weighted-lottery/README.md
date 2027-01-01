@@ -15,8 +15,9 @@ settlement.
 ## Notes
 
 - Entry weight is explicit and purchased with the configured token.
+- Deployment and operator changes refuse whitespace-only operator accounts.
 - Deploy [Lottery Entropy](../lottery-entropy/) first. `create_lottery`
-  requires `beacon`, `creator_commitment`, `close_height`, and `reveal_deadline`.
+  requires a nonblank `beacon`, `creator_commitment`, `close_height`, and `reveal_deadline`.
   `get_entries`, `get_entry_count`, and `get_lottery` expose the ordered
   entrants, their weights, and the resulting draw.
 - A round accepts up to 64 distinct buyers. Buyers can add tickets until close.

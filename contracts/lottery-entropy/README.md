@@ -10,7 +10,7 @@ argument can point to the same source deployed under a different name.
 1. The creator and a separate beacon account each generate a fresh secret
    with a cryptographically secure generator, such as `secrets.token_hex(32)`.
    Keep the secrets private until the closing block has committed.
-2. The creator opens the lottery with the beacon account, the creator's
+2. The creator opens the lottery with a nonblank beacon account, the creator's
    commitment, a future `close_height`, and a later `reveal_deadline`. A
    commitment is the lowercase SHA3-256 hex digest of the UTF-8 text
    `xian-lottery-commit-v1:{chain_id}:{lottery}:{secret}`. `lottery` is the

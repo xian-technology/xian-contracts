@@ -16,6 +16,8 @@ Simple creator-funded lottery contract.
 - Deploy [Lottery Entropy](../lottery-entropy/) before the lottery and follow
   its commitment and reveal procedure. `lottery_start` requires `beacon`,
   `creator_commitment`, `close_height`, and `reveal_deadline` with the prize.
+- A blank beacon account is rejected before the prize enters escrow. The creator
+  can correct the account and reuse the same round ID and commitment.
 - Entry is free and limited to 64 distinct accounts. `get_entries` and
   `get_draw` expose the ordered entries and draw result.
 - Anyone can call `lottery_end` once both seeds are revealed. At close an empty

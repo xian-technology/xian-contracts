@@ -13,7 +13,7 @@
       "name": "con_turn_based_games",
       "role": "match_registry",
       "path": "src/con_turn_based_games.py",
-      "sha256": "9d54819946d2929f9bd8eeb64e644b627ef02c9864d3fd9fcd4acb10f108286c",
+      "sha256": "675a862671894d9ca92bad01a0ed02ea856a558d4f7bb3fb8046cb5dc2f4a2b4",
       "deploy_order": 10
     }
   ]

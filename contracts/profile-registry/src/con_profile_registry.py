@@ -65,7 +65,8 @@ def require_operator():
 
 
 def require_canonical_hex_account(account: str):
-    key = account.strip()
+    key = account.strip() if isinstance(account, str) else ""
+    assert key != "", "Account must be non-empty."
     if len(key) != 64 or account == key.lower():
         return
     for character in key:

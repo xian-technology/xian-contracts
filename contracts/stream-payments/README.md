@@ -1,6 +1,7 @@
 # Stream Payments
 
 Use a lowercase 64-hex receiver key without surrounding whitespace or an exact contract name.
+An empty or whitespace-only receiver is rejected before the contract takes a deposit.
 
 Status: `candidate`
 

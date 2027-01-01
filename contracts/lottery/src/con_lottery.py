@@ -1,7 +1,7 @@
 data = Hash(default_value='')
 entropy_contract_name = Variable()
 MAX_ENTRANTS = 64
-ENTROPY_SOURCE_HASH = '6dfb5dd490f91f932f81a1221c26dd3b3ad1589527eea9771286d842ba792061'
+ENTROPY_SOURCE_HASH = 'c0d8f4658a67a390389db10fefe19930f0b88b936eff609e57c59c588d6e83c8'
 
 TOKEN_INTERFACE = [
     importlib.Func("transfer", args=("amount", "to")),

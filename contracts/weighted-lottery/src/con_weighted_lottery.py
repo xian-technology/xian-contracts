@@ -13,7 +13,7 @@ STATUS_CANCELLED = "cancelled"
 MAX_METADATA_URI_LENGTH = 256
 MAX_REASON_LENGTH = 256
 MAX_ENTRANTS = 64
-ENTROPY_SOURCE_HASH = "6dfb5dd490f91f932f81a1221c26dd3b3ad1589527eea9771286d842ba792061"
+ENTROPY_SOURCE_HASH = "c0d8f4658a67a390389db10fefe19930f0b88b936eff609e57c59c588d6e83c8"
 
 LotteryCreatedEvent = LogEvent(
     "WeightedLotteryCreated",
@@ -62,8 +62,8 @@ LotteryDrawnEvent = LogEvent(
 
 
 def require_canonical_hex_account(account: str):
-    assert isinstance(account, str) and account != "", "Account must be non-empty."
-    key = account.strip()
+    key = account.strip() if isinstance(account, str) else ""
+    assert key != "", "Account must be non-empty."
     if len(key) != 64 or account == key.lower():
         return
     for character in key:

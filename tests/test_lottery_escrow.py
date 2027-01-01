@@ -63,6 +63,24 @@ def deploy(client, package, name, *, funding=1, payout=1, debit=1, token_source=
     return client.get_contract_proxy(name), client.get_contract_proxy("con_token"), entropy
 
 
+def test_blank_beacon_cannot_lock_the_prize_or_consume_the_round(tmp_path):
+    with ContractingClient(storage_home=tmp_path) as client:
+        lottery, token, entropy = deploy(client, "lottery", "con_lottery")
+        terms = lottery_terms("con_lottery", 1)
+        terms["beacon"] = " \t"
+        with pytest.raises(AssertionError, match="separate beacon"):
+            lottery.lottery_start(
+                lottery_id=1,
+                token_contract="con_token",
+                total_amount=100,
+                **terms,
+            )
+        assert token.balance_of(address="sys") == 1000
+        assert entropy.get_round(lottery="con_lottery", round_id=1) is None
+        start_simple(lottery, entropy)
+        assert token.balance_of(address="con_lottery") == 100
+
+
 def start_simple(lottery, entropy, *, commit=True):
     lottery.lottery_start(
         lottery_id=1,

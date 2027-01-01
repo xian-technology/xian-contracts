@@ -186,8 +186,8 @@ def stream_id_for(sender: str, receiver: str, token_contract: str, begins, close
 
 
 def require_receiver(receiver: str):
-    assert isinstance(receiver, str) and receiver != "", "Receiver must be provided."
-    key = receiver.strip()
+    key = receiver.strip() if isinstance(receiver, str) else ""
+    assert key != "", "Receiver must be provided."
     if len(key) != 64 or receiver == key.lower():
         return
     for character in key.lower():

@@ -16,7 +16,8 @@ without embedding bespoke queue logic.
 
 - Execution is caller-triggered. Nothing runs automatically; a caller must
   execute a due action.
-- Target contracts must be explicitly allowlisted by the operator.
+- The operator controls the target allowlist. Deployment and operator changes
+  refuse account names made entirely of whitespace.
 - Scheduled targets are invoked through a fixed exported
   `interact(payload: dict)` entrypoint instead of arbitrary function dispatch.
 - Everybody can schedule an action for an allowlisted target, and the target

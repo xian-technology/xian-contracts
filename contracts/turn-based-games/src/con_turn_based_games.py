@@ -66,8 +66,8 @@ MatchResolvedEvent = LogEvent(
 
 
 def require_canonical_hex_account(account: str):
-    assert isinstance(account, str) and account != "", "Account must be non-empty."
-    key = account.strip()
+    key = account.strip() if isinstance(account, str) else ""
+    assert key != "", "Account must be non-empty."
     if len(key) != 64 or account == key.lower():
         return
     for character in key:
@@ -206,7 +206,7 @@ def create_match(
     if public:
         assert opponent == "", "Public matches cannot predefine an opponent."
     else:
-        assert opponent != "", "Private matches must specify an opponent."
+        assert opponent.strip() != "", "Private matches must specify an opponent."
         assert opponent != ctx.caller, "Cannot challenge yourself."
 
     match_id = next_match_id.get()

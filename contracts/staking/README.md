@@ -70,7 +70,7 @@ positions or migrated `0.2.0` positions.
 - A pause also stops `unstake`, and it has no time limit. The owner cannot take
   the stakes, but a stolen or lost owner key can lock them. Use a multisig or a
   DAO as owner.
-- `transfer_ownership` nominates a successor for the emergency controls. The
+- `transfer_ownership` requires a nonblank successor for the emergency controls. The
   current owner retains those controls until the nominee calls
   `accept_ownership` and can cancel the pending transfer.
 - This package has local automated tests and is one of the stronger maintained

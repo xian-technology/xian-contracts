@@ -13,7 +13,7 @@
       "name": "con_lottery_entropy",
       "role": "entropy",
       "path": "src/con_lottery_entropy.py",
-      "sha256": "3aaa5b88747fa6fc0467f23806e97cc73a1fd136e484d31bd990cd8952a5791f",
+      "sha256": "944417900b0b8af9853c8d68db027160e3eba6612d152cc05dac04edcbabd1cd",
       "deploy_order": 10
     }
   ]

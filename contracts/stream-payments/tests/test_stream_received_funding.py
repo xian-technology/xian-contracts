@@ -138,10 +138,11 @@ def test_stream_payout_shortfall_preserves_escrow_and_state(tmp_path, settlement
         assert token.balance_of(address="bob") == 0
 
 
-@pytest.mark.parametrize("receiver", ["AB" * 32, "aB" * 32, "ab" * 32 + "\t"])
+@pytest.mark.parametrize("receiver", ["AB" * 32, "aB" * 32, "ab" * 32 + "\t", " \t"])
 def test_stream_cannot_lock_vested_funds_to_noncanonical_receiver(tmp_path, receiver):
     client, streams = stream_contract(tmp_path, 10000)
-    with pytest.raises(AssertionError, match="canonical lowercase"):
+    message = "canonical lowercase" if receiver.strip() else "Receiver must be provided"
+    with pytest.raises(AssertionError, match=message):
         create(streams, receiver=receiver)
     assert client.get_contract_proxy("con_token").balance_of(address="alice") == 1000
     assert client.get_contract_proxy("con_token").balance_of(address="con_stream") == 0
